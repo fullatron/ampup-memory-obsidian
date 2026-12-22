@@ -6,7 +6,7 @@
 // fixed sample of them per conversation, as of the date the published runs used. Writes <out>/c<i>/ and
 // <out>/questions.json (ids match the published traces, so answers can be compared question by question).
 const fs = require("fs"), path = require("path"), zlib = require("zlib");
-const [data, out, trace, perConv] = process.argv.slice(2);
+const [data, outArg, trace, perConv] = process.argv.slice(2), out = outArg && path.resolve(outArg);
 if (!data || !out || !trace) { console.error("usage: build.js <locomo10.json> <out> <upstream trace.jsonl.gz> [n]"); process.exit(1); }
 const repo = path.resolve(__dirname, "../..");
 const convs = JSON.parse(fs.readFileSync(data, "utf8"));

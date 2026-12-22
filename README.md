@@ -68,11 +68,10 @@ these steps for you. Other ways to install are in the
 
 ### 2. Install the plugin
 
-- **From Obsidian**: Settings → Community plugins → Browse → search "AmpUp Memory". *(Under review; until it is
-  listed, use BRAT.)*
-- **With [BRAT](https://github.com/TfTHacker/obsidian42-brat)**: add this repository's URL as a beta plugin.
-- **By hand**: download `main.js`, `manifest.json` and `styles.css` from the
-  [latest release](../../releases/latest) into `<your vault>/.obsidian/plugins/ampup-memory/`, then turn the plugin on.
+- **With [BRAT](https://github.com/TfTHacker/obsidian42-brat)**: add this repository's URL as a beta plugin (needs a
+  published [release](../../releases)).
+- **By hand**: copy `main.js`, `manifest.json` and `styles.css` from this repository into
+  `<your vault>/.obsidian/plugins/ampup-memory/`, then turn the plugin on.
 
 ### 3. Choose a model
 
@@ -82,20 +81,20 @@ Settings → AmpUp Memory → Model:
 |---|---|
 | Claude API key | An Anthropic API key |
 | OpenAI-compatible | A key and base URL for OpenAI, OpenRouter, Gemini or any compatible API |
-| My signed-in Claude | The `claude` command-line tool, signed in |
+| My signed-in Claude (no key) | The `claude` command-line tool, signed in |
 
-The same model extracts facts from your notes and writes the answers. You can set a cheaper model for extraction:
-a small model (such as Claude Haiku) reading notes and a large one (such as Claude Opus) answering is what we test with.
+One model reads your notes and turns them into facts; another writes the answers. With Claude, the plugin starts with
+Claude Haiku reading and Claude Opus answering, which is what we test with. With an OpenAI-compatible provider, one
+model does both unless you set an extraction model. Reading a large vault with a large model costs many times more.
 
 ## How well it remembers
 
-We test the plugin on two public long-term memory benchmarks. The benchmarks were used to find gaps, and every
-fix was written as a general rule for everyday notes, then checked on questions that were never looked at during
-development.
+We use two public long-term memory benchmarks to find gaps. When the plugin gets something wrong, we write a general
+rule for everyday notes, never one for a test question.
 
-**Setup:** each chat history is saved into a vault as one note per conversation, and the plugin reads it exactly as
-it would read yours. Claude Haiku 5.5 extracts facts, Claude Opus 5.5 answers, and Claude Opus 5.5 grades each answer
-against the benchmark's reference answer. Measured in December 2026.
+**Setup:** each chat history is saved into a vault as one note per conversation, and the plugin reads the notes.
+Claude Haiku 5.5 extracts facts, Claude Opus 5.5 answers, and Claude Opus 5.5 grades each answer against the
+benchmark's reference answer. Measured in December 2026, before the latest changes to the plugin's rules.
 
 ### LongMemEval
 
@@ -103,19 +102,18 @@ against the benchmark's reference answer. Measured in December 2026.
 of about 50 conversations (about 115,000 tokens) each: single facts, facts spread over several conversations,
 dates and timing, things that changed, preferences, and questions the history can't answer.
 
-On the same 120-question sample, with the same models:
+On a 120-question sample, the one we also used to find gaps:
 
-| System | Correct | Approx. cost per question |
+| | Correct | Approx. cost per question |
 |---|---|---|
 | **AmpUp Memory for Obsidian** | **95.8%** (115/120) | **~$0.25** |
-| Mem0 | 95.8% (115/120) | ~$0.38 |
 | Full history in the prompt (no memory) | 96.7% (116/120) | ~$0.50 |
 
-The three get different questions wrong: the plugin answered 3 that Mem0 missed and missed 3 that Mem0 answered,
-and against the full history it won 3 and lost 4.
+Both rows are our own runs with the same answering model. The plugin's answers here used facts extracted by an earlier
+version of its rules.
 
-**On questions never used during development** (120 other questions from LongMemEval-S, same mix of types, read
-from scratch), the plugin scored **93.3%** (112/120):
+On 120 other questions, which we had not looked at when we ran them, with every note read from scratch, the plugin
+scored **93.3%** (112/120):
 
 | Question type | Correct |
 |---|---|
@@ -126,20 +124,22 @@ from scratch), the plugin scored **93.3%** (112/120):
 | Dates and timing | 20/23 |
 | Preferences | 8/10 |
 
+For reference, Mem0 reports 94.4 on LongMemEval on [its research page](https://mem0.ai/research). That page doesn't say
+which models or questions were used, so the number can't be compared directly with ours.
+
 ### LoCoMo
 
 [LoCoMo](https://github.com/snap-research/locomo) asks about long conversations between two people over many
-months. On 361 questions never used during development, the plugin scored **95.3%** (344/361).
+months. On a sample of 361 questions, the plugin scored **95.3%** (344/361).
 
 ### About the cost
 
-Cost is the approximate API cost per question at list prices, including reading the whole history. In LongMemEval
-every question comes with its own history, so the plugin reads about 50 conversations for each one. In a real vault
-the notes are read once, then only new or changed notes, so most questions only pay for the answer. Full history
-in the prompt pays for the whole history on every question, and that cost grows with the vault.
+Cost is an estimate of the API cost per question at list prices, including reading the whole history but not the
+grading. In LongMemEval every question comes with its own history, so the plugin reads about 50 conversations for each
+one. In a real vault the notes are read once, then only new or changed notes, so most questions only pay for the
+answer. Full history in the prompt pays for the whole history on every question, and that cost grows with the vault.
 
-The Mem0 and full-history results are from AmpUp's internal runs of those systems on the same 120 questions with the
-same models, using Mem0's own benchmark harness; they are not published yet. The scripts we used are in [`evals/`](evals); the datasets are downloaded separately.
+The scripts we used are in [`evals/`](evals); the datasets are downloaded separately.
 
 ## Before you install: what this plugin does outside Obsidian
 
@@ -148,7 +148,8 @@ Obsidian asks plugins to state these up front.
 - **It runs a program on your computer.** It starts the AmpUp Memory server (`ampup-memory`) and stops it when
   Obsidian closes. With "My signed-in Claude" it also runs the `claude` command-line tool.
 - **It opens local ports.** The memory server listens on `127.0.0.1:8094`. With "My signed-in Claude", a small local
-  bridge also listens on `127.0.0.1:8097`. Both accept connections from this machine only.
+  bridge also listens on `127.0.0.1:8097`. Both accept connections from this machine only, and the bridge answers only
+  the memory server this plugin started.
 - **It sends your notes to the model you choose.** The text of the notes it reads (the whole vault, or only the
   folders you include) goes to your model provider for fact extraction, and the matching facts go with each
   question. Nothing is sent to AmpUp. The server's own telemetry and update checks are turned off. On first use the
@@ -157,14 +158,18 @@ Obsidian asks plugins to state these up front.
 - **It needs an account with a model provider.** The API key is stored in this plugin's settings file inside your
   vault (`.obsidian/plugins/ampup-memory/data.json`), or read from an `.env` file you point it to.
 - **It writes files outside your notes.** The memory is stored in `.ampup-memory/` inside your vault, a hidden folder
-  Obsidian doesn't show, unless you choose another folder. Chats and saved answers are written as notes; they are
-  kept out of the memory so old answers aren't read back as facts.
+  Obsidian doesn't show, unless you choose another folder. Chats and saved answers are written as notes, and those
+  notes are not read back as facts. The memory does keep a record of your questions, answers and ratings on your
+  machine, to learn advice from.
+- **It forgets what you delete.** When you edit or delete a note, the facts read from its old text are erased from the
+  memory. Renaming or moving a note keeps them.
 - **Desktop only**, on macOS and Linux.
 
 ## Settings worth knowing
 
 - **Only these folders / Excluded folders**: what gets sent to the memory.
-- **Rebuild memory**: deletes the memory and reads the whole vault again (this costs model calls).
+- **Rebuild memory**: deletes the memory and reads the whole vault again (this costs model calls). Do this after an
+  update if you want older notes read with the new rules; otherwise only new and edited notes use them.
 - **Start the server automatically**: turn it off to use an AmpUp Memory server you run yourself. In that mode the
   plugin only asks questions; it doesn't send notes.
 
@@ -173,7 +178,7 @@ Obsidian asks plugins to state these up front.
 - **"Server not installed"**: run the install command above, then "Set up the memory server" from the command
   palette and click *I've installed it, start*.
 - **The server didn't start**: read `server.log` in the memory folder (`.ampup-memory/` in your vault).
-- **Answers say there are no facts yet**: extraction runs in the background after notes are loaded; large vaults
+- **"No facts yet"**: extraction runs in the background after notes are loaded; large vaults
   take a while the first time.
 
 ## Development
@@ -187,6 +192,8 @@ node scripts/harness/run.js path/to/vault "What did I decide about the kitchen r
 
 If you run it in a loop with "My signed-in Claude" and also use the AmpUp Memory plugin for Claude Code, set
 `AMPUP_MEMORY_HOOKS=off` so the test calls don't open memory sessions. The plugin's own calls already set it.
+
+`node scripts/test.js` checks the parts that touch files, processes and ports; it needs no server or model.
 
 Releases: bump `version` in `manifest.json` and `versions.json`, then push a tag with the same version (`0.1.1`).
 The release workflow attaches `main.js`, `manifest.json` and `styles.css`.

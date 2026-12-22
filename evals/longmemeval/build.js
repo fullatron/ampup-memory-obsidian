@@ -4,7 +4,7 @@
 //   node evals/longmemeval/build.js <longmemeval_s_cleaned.json> <out dir> <question id>...
 // Writes <out>/<id>/ (the vault) and <out>/questions.json (what to ask, and the answers to grade against).
 const fs = require("fs"), path = require("path");
-const [data, out, ...ids] = process.argv.slice(2);
+const [data, outArg, ...ids] = process.argv.slice(2), out = outArg && path.resolve(outArg);
 if (!data || !out || !ids.length) { console.error("usage: build.js <dataset.json> <out> <id>..."); process.exit(1); }
 const repo = path.resolve(__dirname, "../..");
 const all = JSON.parse(fs.readFileSync(data, "utf8"));
@@ -13,7 +13,7 @@ const byId = Object.fromEntries(all.map((q) => [q.question_id, q]));
 // "2023/05/20 (Sat) 02:21" -> "2023-05-20", "02:21"
 const parse = (d) => { const m = d.match(/(\d{4})\/(\d{2})\/(\d{2}).*?(\d{2}):(\d{2})/); return { day: `${m[1]}-${m[2]}-${m[3]}`, time: `${m[4]}:${m[5]}` }; };
 
-const settings = { claudeModel: process.env.CLAUDE_MODEL || "sonnet", claudeExtractModel: process.env.EXTRACT_MODEL || "",
+const settings = { claudeModel: process.env.CLAUDE_MODEL || "opus", claudeExtractModel: process.env.EXTRACT_MODEL || "haiku",
   ...(process.env.TOP_FACTS ? { topFacts: Number(process.env.TOP_FACTS) } : {}), extractParallel: Number(process.env.PARALLEL || 4),
   ...(process.env.BINARY ? { binaryPath: process.env.BINARY } : {}) }; // BINARY: an ampup-memory not in ~/.local/bin
 const questions = [];

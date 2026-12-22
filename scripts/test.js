@@ -1,0 +1,61 @@
+// Checks the parts of main.js that touch your files, processes and ports. No server, no model calls.
+//   node scripts/test.js
+const Module = require("module"), fs = require("fs"), os = require("os"), path = require("path"), http = require("http"), assert = require("assert");
+const { spawn } = require("child_process");
+class TFile { constructor(p) { this.path = p; this.extension = "md"; this.basename = path.basename(p, ".md"); this.stat = { ctime: Date.now() }; } }
+const stub = { Plugin: class {}, ItemView: class {}, PluginSettingTab: class {}, Setting: class {}, Modal: class {}, Notice: class {}, TFile, normalizePath: (p) => p, requestUrl: async () => ({ status: 503, text: "" }) };
+const load = Module._load; Module._load = (r, ...a) => (r === "obsidian" ? stub : load(r, ...a));
+const Plugin = require("../main.js");
+const make = (o = {}) => Object.assign(Object.create(Plugin.prototype), { notes: {}, gone: [], timers: {}, chats: {}, settings: { serverUrl: "http://127.0.0.1:1", autoStart: true, excludeFolders: "templates" }, setStatus() {}, async save() {}, queue() {}, flushSoon() {} }, o);
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), "ampup-test-"));
+const tests = {
+  async "a failed sync doesn't block the next"() {
+    let n = 0; const p = make({ async _sync() { if (!n++) throw new Error("x"); return 1; } });
+    await assert.rejects(p.syncFiles([])); assert.equal(await p.syncFiles([]), 1);
+  },
+  async "saving an answer never changes an existing note"() {
+    const files = { "Trip.md": "mine", "Trip 2.md": "mine too" };
+    const p = make({ app: { vault: { getAbstractFileByPath: (x) => files[x], create: async (x, t) => { assert(!(x in files)); files[x] = t; return new TFile(x); } } } });
+    assert.equal((await p.createNote("Trip.md", { q: 'a "b"\nc\\d', a: "x" })).path, "Trip 3.md"); assert.equal(files["Trip.md"], "mine");
+    assert(files["Trip 3.md"].includes('memory_question: "a \\"b\\"\\nc\\\\d"\n'));
+  },
+  async "a process that isn't our server is left alone"() {
+    const store = tmp(), other = spawn("sleep", ["30"]); let dead = false; other.on("exit", () => (dead = true));
+    fs.writeFileSync(path.join(store, "server.pid"), String(other.pid));
+    await make({ store }).stopLeftover(); await new Promise((r) => setTimeout(r, 200)); other.kill(); assert(!dead);
+  },
+  async "our own leftover server is stopped"() {
+    const store = tmp(), f = path.join(store, "fake.js"); fs.writeFileSync(f, "setInterval(()=>{},1000)");
+    const c = spawn(process.execPath, [f, "serve", "org", "8094", "--local", store]); let dead = false; c.on("exit", () => (dead = true));
+    fs.writeFileSync(path.join(store, "server.pid"), String(c.pid)); await new Promise((r) => setTimeout(r, 300));
+    await make({ store }).stopLeftover(); await new Promise((r) => setTimeout(r, 200)); assert(dead);
+  },
+  async "rebuild removes only the memory's own files"() {
+    const store = tmp(); fs.mkdirSync(path.join(store, "warehouse")); fs.writeFileSync(path.join(store, "taxes.pdf"), "mine");
+    const p = make({ store, prepare() {}, async restart() { return true; }, notes: { "a.md": { episodes: ["1"] } } });
+    await p.rebuild(); assert.deepEqual(fs.readdirSync(store), ["taxes.pdf"]); assert.deepEqual(p.notes, {});
+  },
+  async "the bridge answers only the server that holds its key"() {
+    let calls = 0; const p = make({ settings: { bridgePort: 0, claudeModel: "m" }, bridgeKey: "k", async runClaude() { calls++; return { text: "ok", model: "m" }; } });
+    await p.startBridge(); const port = p.bridge.address().port;
+    const post = (h) => new Promise((res) => { const q = http.request({ port, host: "127.0.0.1", method: "POST", path: "/v1/chat/completions", headers: h }, (r) => { r.resume(); r.on("end", () => res(r.statusCode)); }); q.end('{"messages":[{"role":"user","content":"hi"}]}'); });
+    assert.equal(await post({ origin: "https://evil.example" }), 401); assert.equal(calls, 0);
+    assert.equal(await post({ authorization: "Bearer k" }), 200); assert.equal(calls, 1); p.bridge.close();
+  },
+  async "deleting erases every part; renaming keeps the facts; names never collide"() {
+    const p = make({ app: { metadataCache: { getFileCache: () => null } }, notes: { "a.md": { hash: "h", episodes: ["1", "2"] } } });
+    p.renamed(new TFile("b.md"), "a.md"); assert.deepEqual(p.gone, []); assert.equal(p.notes["b.md"].src, "a.md");
+    assert.equal(p.sourceFor("a.md"), "a.md~2"); assert.equal(p.sourceFor("b.md"), "a.md");
+    p.drop("b.md"); assert.deepEqual(p.gone, ["doc:obsidian/a.md#part1", "doc:obsidian/a.md#part2"]);
+  },
+  async "saved answers and excluded folders are not read"() {
+    const text = '---\nchat: true\nmemory_question: "q"\n---\nanswer';
+    const p = make({ app: { metadataCache: { getFileCache: () => null }, vault: { cachedRead: async () => text } } });
+    assert.equal(await p._sync([new TFile("Chats/x.md")]), 0); assert(!p.wanted(new TFile("Templates/daily.md"))); assert(p.wanted(new TFile("Notes/daily.md")));
+  },
+};
+(async () => {
+  let bad = 0;
+  for (const [name, t] of Object.entries(tests)) { try { await t(); console.log("ok   " + name); } catch (e) { bad++; console.log("FAIL " + name + "\n" + e.stack); } }
+  process.exit(bad ? 1 : 0);
+})();

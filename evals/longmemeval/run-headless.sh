@@ -13,7 +13,7 @@ export AMPUP_MEMORY_HOOKS=off # no AmpUp Memory sessions or advice for eval call
 #   JOIN=1          add workers to a run that is already going (doesn't clear its claims)
 #   FRESH=1         start each memory from nothing (default: keep what earlier runs extracted)
 set -u
-out=$1; here=$(cd "$(dirname "$0")/../.." && pwd)
+out=$(cd "$1" && pwd) || exit 1; here=$(cd "$(dirname "$0")/../.." && pwd)
 WORKERS=${WORKERS:-3}; PASSES=${PASSES:-2}
 free_pct() { memory_pressure 2>/dev/null | awk -F': ' '/free percentage/ {gsub("%","",$2); print $2}'; }
 # Claude Code answers a one-word prompt, or we are rate-limited / offline: then wait, instead of extracting nothing.
@@ -55,4 +55,5 @@ worker() {
 
 k=1; while [ $k -le "$WORKERS" ]; do worker $k & sleep 20; k=$((k + 1)); done
 wait
-say "finished"
+node -e 'const fs=require("fs"),o=process.argv[1],q=require(o+"/questions.json"),m=q.filter((x)=>!fs.existsSync(`${o}/answers/${x.id}.md`));console.log(m.length?`NOT ANSWERED: ${m.length} of ${q.length}: ${m.map((x)=>x.id).join(" ")}`:"all "+q.length+" answered");process.exit(m.length?1:0)' "$out"; rc=$?
+say "finished"; exit $rc

@@ -13,7 +13,7 @@ const DEFAULTS = {
   provider: "claude-code", // or "anthropic", or "openai"
   claudePath: "", // claude-code: path to the claude CLI (found on PATH when empty)
   claudeModel: "opus", // claude-code: model alias or id passed to --model
-  claudeExtractModel: "", // claude-code: optional cheaper model for extraction (e.g. haiku); empty = claudeModel
+  claudeExtractModel: "haiku", // claude-code: model that reads the notes; empty = claudeModel (many times the usage)
   bridgePort: 8097, // claude-code: local OpenAI-style endpoint the memory server extracts through
   envFile: "", // optional .env file the API key is read from (ANTHROPIC_API_KEY / OPENAI_API_KEY / LLM_API_KEY)
   effort: "medium", // Claude only: effort for normal questions
@@ -166,6 +166,7 @@ module.exports = class AmpUpMemory extends Plugin {
     this.settings = Object.assign({}, DEFAULTS, saved.settings);
     this.notes = saved.notes || {}; // path -> {hash, episode}
     this.schemaSet = saved.schemaSet || false;
+    this.gone = saved.gone || []; // sources of deleted or changed notes, still to be erased from the memory
     this.chats = saved.chats || {}; // id -> {title, file, folder, deep, updated, turns:[{q,a,model,facts,secs}]}
     this.timers = {};
     this.status = this.addStatusBarItem();
@@ -173,7 +174,7 @@ module.exports = class AmpUpMemory extends Plugin {
     this.addSettingTab(new SettingsTab(this.app, this));
 
     this.addCommand({ id: "ask", name: "Ask memory", callback: () => new AskModal(this).open() });
-    this.addCommand({ id: "plan", name: "Plan from memory (deep: itineraries, summaries, comparisons)", callback: () => new AskModal(this, { deep: true }).open() });
+    this.addCommand({ id: "plan", name: "Plan from memory (deep: plans, summaries, comparisons)", callback: () => new AskModal(this, { deep: true }).open() });
     this.addCommand({ id: "plan-folder", name: "Plan from memory using the current note's folder", callback: () => {
       const f = this.app.workspace.getActiveFile(); new AskModal(this, { deep: true, folder: f?.parent?.path && f.parent.path !== "/" ? f.parent.path : "" }).open(); } });
     this.addCommand({ id: "sync", name: "Sync vault to memory now", callback: () => this.syncAll(true) });
@@ -186,8 +187,8 @@ module.exports = class AmpUpMemory extends Plugin {
 
     this.registerEvent(this.app.vault.on("modify", (f) => this.queue(f)));
     this.registerEvent(this.app.vault.on("create", (f) => this.queue(f)));
-    this.registerEvent(this.app.vault.on("delete", (f) => this.drop(f.path)));
-    this.registerEvent(this.app.vault.on("rename", (f, old) => { this.drop(old); this.queue(f); }));
+    this.registerEvent(this.app.vault.on("delete", (f) => { this.drop(f.path); this.flushSoon(); }));
+    this.registerEvent(this.app.vault.on("rename", (f, old) => this.renamed(f, old)));
 
     this.app.workspace.onLayoutReady(() => this.restart());
   }
@@ -206,6 +207,20 @@ module.exports = class AmpUpMemory extends Plugin {
     }
   }
 
+  // Deletes the memory and reads the vault again. Only what the server keeps in the memory folder is removed, by name:
+  // the folder is the user's choice and may hold other things.
+  async rebuild() {
+    try {
+      if (!this.settings.autoStart) throw new Error("automatic start is off, so this plugin doesn't manage the memory");
+      if (this.lock) await this.lock;
+      this.prepare(); await this.stopLeftover(); await this.stopServer();
+      const fs = require("fs"), path = require("path");
+      for (const f of ["warehouse", "embeddings", "index", "inbox", "catalog.json", "schema.json", "server.pid", ".lock"]) fs.rmSync(path.join(this.store, f), { recursive: true, force: true });
+      this.notes = {}; this.gone = []; this.schemaSet = false; await this.save();
+    } catch (e) { new Notice("AmpUp Memory: couldn't rebuild: " + e.message, 10000); return; }
+    if (await this.restart()) new Notice("AmpUp Memory: rebuilding from your notes");
+  }
+
   // The ampup-memory binary: the path in settings, else where its installer puts it, else on PATH.
   findBinary() {
     const s = this.settings, fs = require("fs"), path = require("path"), os = require("os");
@@ -221,12 +236,12 @@ module.exports = class AmpUpMemory extends Plugin {
   }
 
   onunload() {
-    Object.values(this.timers).forEach(clearTimeout);
+    Object.values(this.timers).forEach(clearTimeout); clearTimeout(this.flushTimer);
     if (this.bridge) { this.bridge.close(); this.bridge = null; }
     if (this.child) { const c = this.child; this.child = null; c.kill("SIGTERM"); }
   }
 
-  async save() { await this.saveData({ settings: this.settings, notes: this.notes, schemaSet: this.schemaSet, chats: this.chats }); }
+  async save() { await this.saveData({ settings: this.settings, notes: this.notes, schemaSet: this.schemaSet, gone: this.gone, chats: this.chats }); }
   setStatus(s) { this.status.setText(`AmpUp: ${Object.keys(this.notes).length} notes · ${s}`); }
 
   // ---------- the server ----------
@@ -266,16 +281,18 @@ module.exports = class AmpUpMemory extends Plugin {
     Object.assign(env, {
       AMPUP_MEMORY_AUTOSTART: "0", AMPUP_MEMORY_CLIENT_UPDATE: "off", AMPUP_MEMORY_TELEMETRY: "off",
       AMPUP_MEMORY_EMBED: "local", AMPUP_MEMORY_COMPILE: "off", AMPUP_MEMORY_JUDGE: "off",
+      AMPUP_MEMORY_EXTRACT_SESSIONS: "off", // questions and answers teach advice, but are never read back as facts
       AMPUP_MEMORY_LLM_MODEL: s.extractModel || s.llmModel,
       AMPUP_MEMORY_EXTRACT_PARALLEL: String(s.extractParallel), AMPUP_MEMORY_MODEL_TIMEOUT_SECS: "900",
       // Advice: learned from rated questions. One person's vault, so learn early and often.
       AMPUP_MEMORY_ADVICE_SECS: "120", AMPUP_MEMORY_ADVICE_MIN_NEW: "3", AMPUP_MEMORY_ADVICE_NOTE_MIN_NEW: "2",
     });
     const key = this.apiKey();
+    this.bridgeKey = require("crypto").randomBytes(24).toString("hex"); // only the server we start may use the bridge
     if (s.provider === "claude-code") {
       // The server extracts through the plugin's local bridge, which runs each call with the signed-in claude CLI.
       Object.assign(env, { AMPUP_MEMORY_LLM: "openai", AMPUP_MEMORY_LLM_URL: `http://127.0.0.1:${s.bridgePort}/v1`,
-        AMPUP_MEMORY_LLM_KEY: "claude-code", AMPUP_MEMORY_LLM_MODEL: s.claudeExtractModel || s.claudeModel });
+        AMPUP_MEMORY_LLM_KEY: this.bridgeKey, AMPUP_MEMORY_LLM_MODEL: s.claudeExtractModel || s.claudeModel });
     } else if (s.provider === "anthropic") {
       // The server calls Claude's Messages API itself (x-api-key, anthropic-version); no proxy needed.
       Object.assign(env, { AMPUP_MEMORY_LLM: "anthropic", ANTHROPIC_API_KEY: key, AMPUP_MEMORY_LLM_KEY: key });
@@ -317,11 +334,18 @@ module.exports = class AmpUpMemory extends Plugin {
     throw new Error("the memory server did not start; see server.log in " + this.store);
   }
 
+  // Process ids are reused (after a reboot, say), so check that this one is a memory server on our own folder.
+  isOurServer(pid) {
+    if (!Number.isInteger(pid) || pid <= 1) return Promise.resolve(false);
+    return new Promise((res) => require("child_process").execFile("ps", ["-ww", "-p", String(pid), "-o", "command="],
+      (e, out) => res(!e && / serve org \d+ --local /.test(out) && out.trim().endsWith("--local " + this.store))));
+  }
+
   // A server this plugin started earlier (Obsidian reloaded it, or a quick off/on) is stopped and replaced.
   async stopLeftover() {
     const fs = require("fs"), path = require("path"), f = path.join(this.store, "server.pid");
     let pid; try { pid = Number(fs.readFileSync(f, "utf8")); } catch { return; }
-    try { process.kill(pid, 0); } catch { return; }
+    if (!(await this.isOurServer(pid))) { fs.rmSync(f, { force: true }); return; }
     this.setStatus("restarting server");
     try { process.kill(pid, "SIGTERM"); } catch {}
     for (let i = 0; i < 30; i++) { try { process.kill(pid, 0); } catch { break; } await sleep(500); }
@@ -335,17 +359,18 @@ module.exports = class AmpUpMemory extends Plugin {
   }
 
   async ensureServer() {
-    this.prepare();
-    if (this.settings.provider === "claude-code") await this.startBridge();
-    if (!this.settings.autoStart) {
+    this.external = !this.settings.autoStart;
+    if (this.external) {
       // Use a server someone else runs; loading notes needs it stopped, so only asking works in this mode.
       if (!(await this.ready())) throw new Error(`no memory server answers at ${this.settings.serverUrl} (automatic start is off)`);
-      this.external = true; this.setStatus("connected (external server)"); return;
+      this.setStatus("connected (external server)"); return;
     }
+    this.prepare();
+    if (this.settings.provider === "claude-code") await this.startBridge();
     await this.stopLeftover();
     if (await this.ready()) throw new Error(`another server already answers at ${this.settings.serverUrl}; stop it or change the port`);
     // Also when the memory folder changed or was deleted: its schema lives beside it.
-    // Again when the goal changed (a new plugin version): notes loaded after that are read with the new one.
+    // Again when the goal changed (a new plugin version): only notes loaded after that are read with the new one.
     const goal = `${SCHEMA.name}@${SCHEMA.version}`;
     if (this.schemaSet !== goal || !require("fs").existsSync(require("path").join(this.store, "schema.json"))) {
       // A new store is created by its first serve; the schema is committed while no server holds it.
@@ -354,6 +379,8 @@ module.exports = class AmpUpMemory extends Plugin {
       const path = require("path"), f = path.join(this.store, "schema.json");
       require("fs").writeFileSync(f, JSON.stringify(SCHEMA, null, 1));
       await this.cli(["schema", "set", "org", f]);
+      if (this.schemaSet && this.schemaSet !== goal && Object.keys(this.notes).length)
+        new Notice("AmpUp Memory: this version reads notes differently. New and edited notes use it from now on; to read older notes again, use Settings → AmpUp Memory → Rebuild memory (this costs model calls).", 20000);
       this.schemaSet = goal; await this.save();
     }
     await this.startServer(); this.setStatus("connected");
@@ -375,7 +402,8 @@ module.exports = class AmpUpMemory extends Plugin {
     const under = (d) => f.path === d || f.path.startsWith(d + "/");
     const inc = list(this.settings.includeFolders);
     if (inc.length && !inc.some(under)) return false;
-    return !list(this.settings.excludeFolders).some(under);
+    const low = f.path.toLowerCase(); // "templates" also covers "Templates"
+    return !list(this.settings.excludeFolders).some((d) => low === d.toLowerCase() || low.startsWith(d.toLowerCase() + "/"));
   }
 
   dateOf(f) {
@@ -399,7 +427,7 @@ module.exports = class AmpUpMemory extends Plugin {
   queue(f) {
     if (!this.wanted(f)) return;
     clearTimeout(this.timers[f.path]);
-    this.timers[f.path] = setTimeout(() => { delete this.timers[f.path]; this.syncFiles([f]).catch((e) => console.error(e)); }, 15000);
+    this.timers[f.path] = setTimeout(() => { delete this.timers[f.path]; this.syncFiles([f]).catch((e) => { this.setStatus("sync failed; trying again with the next change"); console.error(e); }); }, 15000);
   }
 
   async syncAll(loud) {
@@ -410,26 +438,34 @@ module.exports = class AmpUpMemory extends Plugin {
   }
 
   // One sync at a time: each pauses the server for a second or two.
-  syncFiles(files) { this.lock = (this.lock || Promise.resolve()).then(() => this._sync(files)); return this.lock; }
+  // A failed one doesn't hold up the next.
+  syncFiles(files) { const run = (this.lock || Promise.resolve()).then(() => this._sync(files)); this.lock = run.catch(() => {}); return run; }
 
   async _sync(files) {
     const crypto = require("crypto"), fs = require("fs"), path = require("path");
     const batch = [];
     for (const f of files) {
+      if (!this.wanted(f)) continue; // checked again: a note just created may not have had its frontmatter read yet
       const text = await this.app.vault.cachedRead(f);
-      if (!text.trim() || this.notes[f.path]?.hash === hash(text)) continue;
-      const at = this.dateOf(f), h = hash(text), head = `# ${f.basename}\n${this.framing(f, at)}\n\n`, parts = splitNote(text);
-      batch.push({ path: f.path, h, eps: parts.map(({ context, part }, i) => ({
-        episode_id: crypto.createHash("sha256").update(f.path + "\n" + h + (i ? "\n" + i : "")).digest("hex"),
-        source: "doc:obsidian/" + f.path + (parts.length > 1 ? `#part${i + 1}` : ""), occurred_at: micros(at) + i, scope: "org",
+      if (/^---\r?\n(?:(?!---)[^\n]*\n)*?memory_question:/.test(text)) continue; // an answer saved from the memory
+      if (!text.trim()) { this.drop(f.path); continue; }
+      if (this.notes[f.path]?.hash === hash(text)) continue;
+      const at = this.dateOf(f), h = hash(text), head = `# ${f.basename}\n${this.framing(f, at)}\n\n`, parts = splitNote(text), src = this.sourceFor(f.path);
+      batch.push({ path: f.path, h, src, eps: parts.map(({ context, part }, i) => ({
+        episode_id: crypto.createHash("sha256").update(src + "\n" + h + (i ? "\n" + i : "")).digest("hex"),
+        source: "doc:obsidian/" + src + (parts.length > 1 ? `#part${i + 1}` : ""), occurred_at: micros(at) + i, scope: "org",
         acl: ["group:local"],
         body: parts.length === 1 ? head + part : head + (context ? `Earlier in this note (context only, already recorded):\n${context}\n\n` : "") +
           `New part (${i + 1} of ${parts.length}):\n${part}`,
       })) });
     }
-    if (!batch.length) { this.setStatus("up to date"); return 0; }
-    this.pendingEpisodes = batch.reduce((n, b) => n + b.eps.length, 0);
+    if (!batch.length && !this.gone.length) { this.setStatus("up to date"); return 0; }
     if (this.external) { this.setStatus(`${batch.length} notes waiting (external server)`); return 0; }
+    // What an edited note used to say is erased before its new text is loaded, so old facts can't answer for it.
+    for (const b of batch) if (this.notes[b.path]) { this.gone.push(...this.sourcesOf(b.path)); delete this.notes[b.path]; }
+    await this.save(); // if anything below fails, the next sync picks up from here
+    await this.eraseGone();
+    if (!batch.length) { this.setStatus("up to date"); return 0; }
     this.setStatus(`loading ${batch.length}`);
     const dir = path.join(this.store, "inbox");
     fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
@@ -437,14 +473,45 @@ module.exports = class AmpUpMemory extends Plugin {
     await this.stopServer();
     try { await this.cli(["load", dir]); }
     finally { await this.startServer(); }
-    batch.forEach((b) => (this.notes[b.path] = { hash: b.h, episode: b.eps[0].episode_id, episodes: b.eps.map((e) => e.episode_id) }));
+    batch.forEach((b) => (this.notes[b.path] = { hash: b.h, src: b.src, episode: b.eps[0].episode_id, episodes: b.eps.map((e) => e.episode_id) }));
     await this.save();
     this.setStatus("extracting in background");
     return batch.length;
   }
 
-  // A deleted note stops being linked; its facts stay until the memory is rebuilt (Settings → Rebuild).
-  drop(path) { if (this.notes[path]) { delete this.notes[path]; this.save(); } }
+  // The name a note is stored under in the memory: its path when it was first read. A renamed note keeps its name (and
+  // its facts); a new note at that old path gets another, so erasing one never erases the other.
+  sourceFor(path) {
+    const own = this.notes[path]; if (own) return own.src || path;
+    const taken = new Set(Object.entries(this.notes).map(([p, n]) => n.src || p));
+    let src = path; for (let i = 2; taken.has(src); i++) src = `${path}~${i}`;
+    return src;
+  }
+  sourcesOf(path) {
+    const n = this.notes[path], src = "doc:obsidian/" + (n.src || path), parts = (n.episodes || [n.episode]).length;
+    return parts > 1 ? Array.from({ length: parts }, (_, i) => `${src}#part${i + 1}`) : [src];
+  }
+
+  // A deleted or excluded note: its facts are erased from the memory with the next sync.
+  drop(path) { if (this.notes[path]) { this.gone.push(...this.sourcesOf(path)); delete this.notes[path]; this.save(); } }
+  flushSoon() { if (!this.gone.length) return; clearTimeout(this.flushTimer); this.flushTimer = setTimeout(() => this.syncFiles([]).catch((e) => console.error(e)), 5000); }
+
+  // Renaming or moving a note keeps its facts; it is only read again when its text changes.
+  renamed(f, old) {
+    if (!(f instanceof TFile)) return;
+    clearTimeout(this.timers[old]); delete this.timers[old];
+    if (this.notes[old] && this.wanted(f)) { this.notes[f.path] = { ...this.notes[old], src: this.notes[old].src || old }; delete this.notes[old]; this.save(); }
+    else { this.drop(old); this.flushSoon(); }
+    this.queue(f);
+  }
+
+  async eraseGone() {
+    while (this.gone.length) {
+      const sources = this.gone.slice(0, 500);
+      await this.post("/admin", { op: "forget_source", org: "default", sources });
+      this.gone = this.gone.slice(sources.length); await this.save();
+    }
+  }
 
   // ---------- asking ----------
   // End a question's session with the user's rating (+1 helpful, -1 not), or none if they didn't rate it.
@@ -522,6 +589,8 @@ module.exports = class AmpUpMemory extends Plugin {
     const http = require("http"), port = Number(this.settings.bridgePort);
     const server = http.createServer((req, res) => {
       const send = (code, obj) => { const b = JSON.stringify(obj); res.writeHead(code, { "content-type": "application/json", "content-length": Buffer.byteLength(b) }); res.end(b); };
+      // Any web page can reach a local port, so only the server this plugin started, which holds the key, is answered.
+      if (req.headers.authorization !== "Bearer " + this.bridgeKey) return send(401, { error: { message: "unauthorized" } });
       if (req.method === "GET" && /\/models$/.test(req.url)) return send(200, { data: [{ id: this.settings.claudeExtractModel || this.settings.claudeModel }] });
       if (req.method !== "POST" || !/chat\/completions$/.test(req.url)) return send(404, { error: { message: "not found" } });
       let body = ""; req.on("data", (d) => (body += d));
@@ -633,7 +702,6 @@ module.exports = class AmpUpMemory extends Plugin {
     } catch (e) { log("Couldn't split the question (" + e.message + "); searching it as one"); return [question]; }
   }
 
-  // opts: { deep: bool, folder: "Japan Trip" } — folder keeps only facts from notes under it.
   async openChat(where = "tab") {
     let leaf = this.app.workspace.getLeavesOfType(CHAT_VIEW)[0];
     if (!leaf) { leaf = where === "side" ? this.app.workspace.getRightLeaf(false) : this.app.workspace.getLeaf("tab"); await leaf.setViewState({ type: CHAT_VIEW, active: true }); }
@@ -652,28 +720,28 @@ module.exports = class AmpUpMemory extends Plugin {
       while (this.app.vault.getAbstractFileByPath(p)) p = p.replace(/( \d+)?\.md$/, ` ${i++}.md`);
       c.file = p;
     }
-    const md = `---\nmemory_question: "${c.title.replace(/"/g, "'")}"\nchat: true\nfolder: "${c.folder || ""}"\nupdated: ${new Date(c.updated).toISOString()}\n---\n` +
+    const md = `---\nmemory_question: ${JSON.stringify(c.title)}\nchat: true\nfolder: ${JSON.stringify(c.folder || "")}\nupdated: ${new Date(c.updated).toISOString()}\n---\n` +
       c.turns.map((t) => `## 🧑 ${t.q}\n\n${t.a}\n`).join("\n");
     const ex = this.app.vault.getAbstractFileByPath(c.file);
     if (ex instanceof TFile) await this.app.vault.modify(ex, md); else await this.app.vault.create(c.file, md);
     await this.save();
   }
 
-  // Creates (or overwrites) a vault note from an answer; memory_question keeps it out of the memory.
+  // Creates a vault note from an answer; memory_question keeps it out of the memory. An existing note is never changed:
+  // when the name is taken, a number is added.
   async createNote(path, t) {
-    path = normalizePath(path.endsWith(".md") ? path : path + ".md");
-    const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+    const want = normalizePath(path.endsWith(".md") ? path : path + ".md"), dir = want.includes("/") ? want.slice(0, want.lastIndexOf("/")) : "";
     if (dir && !this.app.vault.getAbstractFileByPath(dir)) await this.app.vault.createFolder(dir).catch(() => {});
-    const md = `---\nmemory_question: "${t.q.replace(/"/g, "'")}"\ngenerated: ${new Date().toISOString()}\nmodel: ${t.model || ""}\n---\n${t.a}\n`;
-    const ex = this.app.vault.getAbstractFileByPath(path);
-    if (ex instanceof TFile) { await this.app.vault.modify(ex, md); return ex; }
-    return await this.app.vault.create(path, md);
+    let p = want; for (let i = 2; this.app.vault.getAbstractFileByPath(p); i++) p = want.replace(/\.md$/, ` ${i}.md`);
+    return await this.app.vault.create(p, `---\nmemory_question: ${JSON.stringify(t.q)}\ngenerated: ${new Date().toISOString()}\nmodel: ${t.model || ""}\n---\n${t.a}\n`);
   }
 
+  // opts: { deep: bool, folder: "Projects/Website" }: folder keeps only facts from notes under it.
   async ask(question, onLog, opts = {}) {
     const s = this.settings, t0 = Date.now(), deep = !!opts.deep;
     const folder = (opts.folder || "").trim().replace(/^\/+|\/+$/g, "");
     const log = (m) => { if (onLog) onLog(`[${((Date.now() - t0) / 1000).toFixed(1)}s] ${m}`); };
+    if (this.lock) await this.lock; // a sync briefly stops the server
     // Each question is a session: the memory serves advice learned from earlier rated questions, and learns from this one's rating.
     let session = null, advice = "";
     log("Opening an advice session with the memory server…");
@@ -717,6 +785,7 @@ module.exports = class AmpUpMemory extends Plugin {
     tops.slice(0, k).forEach(add);
     demote(tops.slice(0, k).flatMap((t) => t.facts || [])).forEach(add);
     log(`Found ${hits.length} distinct facts` + (hits[0] ? `; best match: "${String(hits[0].value).slice(0, 70)}"` : ""));
+    if (!hits.length && !folder) throw new Error("no facts yet: your notes are still being read. Try again in a few minutes.");
     // The fact as stored: what it is about, the relation, its value, the line it was read from, and its note.
     const about = (h) => { const e = String(h.entity || h.subject || "").replace(/^me:me$/, "me").replace(/^[a-z_]+:/, ""); return e ? e + " — " : ""; };
     // The line the fact was read from is shown only when it adds something: most quotes just repeat the fact.
@@ -789,7 +858,7 @@ class AskModal extends Modal {
     const { contentEl } = this;
     this.titleEl.setText("Ask AmpUp Memory");
     contentEl.addClass("ampup-ask");
-    const input = contentEl.createEl("textarea", { cls: "ampup-ask-input", attr: { rows: 3, placeholder: this.opts.deep ? "Plan a 7-day Japan itinerary from my saved reels" : "When does my lease end?" } });
+    const input = contentEl.createEl("textarea", { cls: "ampup-ask-input", attr: { rows: 3, placeholder: this.opts.deep ? "Summarise where this project stands and what is still open" : "What did I decide about this last month?" } });
     const opts = contentEl.createDiv("ampup-ask-opts");
     const folderIn = opts.createEl("input", { type: "text", cls: "ampup-ask-folder", attr: { placeholder: "Only notes in folder (optional)" } });
     folderIn.value = this.opts.folder || "";
@@ -818,10 +887,7 @@ class AskModal extends Modal {
         saveBtn.onclick = async () => {
           const dir = folderIn.value.trim().replace(/^\/+|\/+$/g, "");
           const name = q.replace(/[\\/:*?"<>|#^\[\]]/g, "").slice(0, 60).trim() || "Memory answer";
-          const p = normalizePath(`${dir ? dir + "/" : ""}${name} (${new Date().toISOString().slice(0, 10)}).md`);
-          const md = `---\nmemory_question: "${q.replace(/"/g, "'")}"\ngenerated: ${new Date().toISOString()}\nmodel: ${model}\n---\n${answer}\n`;
-          const ex = this.app.vault.getAbstractFileByPath(p);
-          const f = ex instanceof TFile ? (await this.app.vault.modify(ex, md), ex) : await this.app.vault.create(p, md);
+          const f = await this.plugin.createNote(`${dir ? dir + "/" : ""}${name} (${new Date().toISOString().slice(0, 10)}).md`, { q, a: answer, model });
           saveBtn.setText("Saved"); saveBtn.disabled = true; this.app.workspace.getLeaf(true).openFile(f); this.close();
         };
         if (sessionId) {
@@ -907,8 +973,8 @@ class ChatView extends ItemView {
     e.createEl("h2", { text: "Ask your second brain" });
     e.createDiv({ cls: "amc-muted", text: "Answers come only from your notes, with links to the notes they came from. Follow-ups keep the context." });
     const g = e.createDiv("amc-sugg");
-    for (const [s, deep] of [["Plan my 12-day Japan trip from my saved reels, day by day", true], ["What are the best cheap eats in Tokyo from my reels?", false],
-      ["Which places need booking in advance?", false], ["What's missing from my notes for this trip?", true]]) {
+    for (const [s, deep] of [["What have I been working on this month?", false], ["What did I decide recently, and what is still open?", false],
+      ["Summarise what my notes say about a topic I keep coming back to", true], ["Plan my next week from my notes", true]]) {
       const b = g.createEl("button", { cls: "amc-sugg-btn", text: s });
       b.onclick = () => { this.input.value = s; this.deepIn.checked = deep; this.send(); };
     }
@@ -1003,10 +1069,13 @@ class SettingsTab extends PluginSettingTab {
       .addExtraButton((b) => b.setIcon("github").setTooltip("AmpUp Memory on GitHub").onClick(() => window.open(REPO_URL)));
     heading("Model");
     new Setting(containerEl).setName("Provider").setDesc("Your signed-in Claude Code needs no API key. Or use a Claude or OpenAI-compatible API key.")
-      .addDropdown((d) => d.addOption("claude-code", "My Claude Code (no key)").addOption("anthropic", "Claude API key").addOption("openai", "OpenAI-compatible API key").setValue(s.provider)
+      .addDropdown((d) => d.addOption("claude-code", "My signed-in Claude (no key)").addOption("anthropic", "Claude API key").addOption("openai", "OpenAI-compatible API key").setValue(s.provider)
         .onChange(async (v) => {
-          s.provider = v;
-          if (v === "anthropic") { s.llmBaseUrl = "https://api.anthropic.com/v1"; s.llmModel = "claude-opus-5-5"; s.extractBaseUrl = ""; s.extractModel = ""; s.llmExtraBody = "{}"; }
+          // Each provider keeps its own address, key and models, so a key is never sent to another provider.
+          const own = ["llmBaseUrl", "llmApiKey", "llmModel", "fallbackModel", "extractBaseUrl", "extractModel", "llmExtraBody"];
+          const fresh = { ...Object.fromEntries(own.map((k) => [k, DEFAULTS[k]])), ...(v === "anthropic" ? { llmBaseUrl: "https://api.anthropic.com/v1", llmModel: "claude-opus-5-5", extractModel: "claude-haiku-5-5" } : {}) };
+          s.perProvider = { ...s.perProvider, [s.provider]: Object.fromEntries(own.map((k) => [k, s[k]])) };
+          Object.assign(s, fresh, s.perProvider[v]); s.provider = v;
           await this.plugin.save(); this.display();
           await this.plugin.restart(); // the server extracts with the provider it was started with
         }));
@@ -1016,7 +1085,7 @@ class SettingsTab extends PluginSettingTab {
       let cc = ""; try { cc = this.plugin.claudeBin(); } catch {}
       text("Claude Code path", cc ? `Found at ${cc}. Leave empty to keep finding it on PATH.` : "Not found on PATH. Install Claude Code and sign in, or set the path to the claude command.", "claudePath");
       text("Claude model", "Answers your questions: opus, sonnet, haiku or a full model id", "claudeModel");
-      text("Extraction model (optional)", "A cheaper model for turning notes into facts, such as haiku. Empty: the model above", "claudeExtractModel");
+      text("Extraction model (optional)", "The model that reads your notes. haiku is what we test with; empty uses the model above, which costs far more usage on a large vault", "claudeExtractModel");
       text("Bridge port", "Local port the memory server extracts through", "bridgePort");
     } else {
     text("API key env file", "A .env file holding ANTHROPIC_API_KEY (or OPENAI_API_KEY); used when the key below is empty", "envFile");
@@ -1040,18 +1109,28 @@ class SettingsTab extends PluginSettingTab {
     text("Chat folder", "Where chats are saved as notes (kept out of the memory)", "chatFolder");
     text("Excluded folders", "Comma-separated", "excludeFolders");
     text("Facts per answer", "", "topFacts");
-    heading("Deep questions (plans, itineraries, summaries)");
+    heading("Deep questions (plans, comparisons, summaries)");
     text("Searches per deep question", "The model splits a deep question into this many searches", "deepQueries");
     text("Extra searches per question", "The extraction model rewrites each question into this many searches in the words your notes would use, so facts that share no words with the question are found too. 0 turns it off", "extraQueries");
     text("Facts per search", "", "deepFacts");
     text("Note excerpts", "", "deepExcerpts");
     text("Max answer tokens", "", "deepMaxTokens");
     text("Timeout (seconds)", "", "deepTimeoutSecs");
-    new Setting(containerEl).setName("Rebuild memory").setDesc("Deletes the memory and sends the whole vault again (facts are extracted again, which costs model calls)")
-      .addButton((b) => b.setButtonText("Rebuild").onClick(async () => {
-        const p = this.plugin; await p.stopServer(); if (p.store) require("fs").rmSync(p.store, { recursive: true, force: true });
-        p.notes = {}; p.schemaSet = false; await p.save(); if (await p.restart()) new Notice("AmpUp Memory: rebuilding from your notes"); }));
+    new Setting(containerEl).setName("Rebuild memory").setDesc("Deletes the memory and sends the whole vault again (facts are extracted again, which costs model calls). Your notes aren't touched")
+      .addButton((b) => b.setButtonText("Rebuild").setWarning().onClick(() => new RebuildModal(this.plugin).open()));
   }
+}
+
+class RebuildModal extends Modal {
+  constructor(plugin) { super(plugin.app); this.plugin = plugin; }
+  onOpen() {
+    this.titleEl.setText("Rebuild the memory?");
+    this.contentEl.createEl("p", { text: `This deletes the memory${this.plugin.store ? ` in ${this.plugin.store}` : ""}, including what it learned from your ratings, and reads ${Object.keys(this.plugin.notes).length || "all your"} notes again with your model. Your notes and saved chats aren't touched.` });
+    const row = this.contentEl.createDiv("ampup-setup-row");
+    row.createEl("button", { text: "Cancel" }).onclick = () => this.close();
+    row.createEl("button", { text: "Delete and rebuild", cls: "mod-warning" }).onclick = async () => { this.close(); await this.plugin.rebuild(); };
+  }
+  onClose() { this.contentEl.empty(); }
 }
 
 // Shown when the AmpUp Memory server isn't installed: one command, then retry.
