@@ -54,9 +54,8 @@ curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh
 
 ### 2. 安装插件
 
-- **在 Obsidian 中安装**：设置 → 第三方插件 → 浏览 → 搜索 “AmpUp Memory”。*（正在审核中；上架之前请使用 BRAT。）*
-- **使用 [BRAT](https://github.com/TfTHacker/obsidian42-brat)**：把本仓库的 URL 添加为 beta 插件。
-- **手动安装**：从[最新发布版本](../../../releases/latest)下载 `main.js`、`manifest.json` 和 `styles.css`，放到
+- **使用 [BRAT](https://github.com/TfTHacker/obsidian42-brat)**：把本仓库的 URL 添加为 beta 插件（需要已有公开的[发布版本](../../../releases)）。
+- **手动安装**：把本仓库中的 `main.js`、`manifest.json` 和 `styles.css` 复制到
   `<your vault>/.obsidian/plugins/ampup-memory/`，然后启用插件。
 
 ### 3. 选择模型
@@ -67,31 +66,30 @@ curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh
 |---|---|
 | Claude API key（Claude API 密钥） | 一个 Anthropic API 密钥 |
 | OpenAI-compatible（兼容 OpenAI） | OpenAI、OpenRouter、Gemini 或任何兼容 API 的密钥和 base URL |
-| My signed-in Claude（我已登录的 Claude） | 已登录的 `claude` 命令行工具 |
+| My signed-in Claude (no key)（我已登录的 Claude，无需密钥） | 已登录的 `claude` 命令行工具 |
 
-同一个模型既负责从笔记中提取事实，也负责写回答。你可以为提取单独设置一个更便宜的模型：我们测试时用的就是小模型（例如 Claude Haiku）读笔记、大模型（例如 Claude Opus）来回答。
+一个模型读取你的笔记并整理成事实，另一个模型写回答。使用 Claude 时，插件默认由 Claude Haiku 读笔记、Claude Opus 回答，我们测试时用的也是这个组合。使用兼容 OpenAI 的提供方时，除非你单独设置了提取模型，否则两件事都由同一个模型完成。用大模型读取大型库，费用会高出许多倍。
 
 ## 记得有多好
 
-我们在两个公开的长期记忆基准上测试了这个插件。基准用来发现不足，每一处修复都写成适用于日常笔记的通用规则，再在开发过程中从未看过的问题上进行验证。
+我们用两个公开的长期记忆基准来发现不足。插件答错时，我们会写一条适用于日常笔记的通用规则，绝不会针对某道测试题写规则。
 
-**测试设置：** 每段聊天记录都按每次对话一条笔记的方式存入一个库，插件读取它的方式和读取你的库完全一样。Claude Haiku 5.5 提取事实，Claude Opus 5.5 回答，再由 Claude Opus 5.5 对照基准的参考答案给每个回答评分。测量时间为 2026 年 12 月。
+**测试设置：** 每段聊天记录都按每次对话一条笔记的方式存入一个库，由插件读取这些笔记。Claude Haiku 5.5 提取事实，Claude Opus 5.5 回答，再由 Claude Opus 5.5 对照基准的参考答案给每个回答评分。测量时间为 2026 年 12 月，早于插件规则的最近一次改动。
 
 ### LongMemEval
 
 [LongMemEval](https://github.com/xiaowu0162/LongMemEval)（LongMemEval-S）针对一个人的聊天记录提问，每份记录约 50 段对话（约 115,000 个 token）：单个事实、分散在多段对话中的事实、日期和时间、发生过变化的事情、偏好，以及聊天记录无法回答的问题。
 
-在同一组 120 道题的样本上，使用相同的模型：
+在一组 120 道题的样本上（我们也用这组题来发现不足）：
 
-| 系统 | 正确率 | 每题大致成本 |
+| | 正确率 | 每题大致成本 |
 |---|---|---|
 | **AmpUp Memory for Obsidian** | **95.8%** (115/120) | **~$0.25** |
-| Mem0 | 95.8% (115/120) | ~$0.38 |
 | 把完整历史放进提示词（不用记忆） | 96.7% (116/120) | ~$0.50 |
 
-三者答错的题各不相同：插件答对了 3 道 Mem0 答错的题，也答错了 3 道 Mem0 答对的题；与完整历史相比，插件赢了 3 道、输了 4 道。
+两行都是我们自己运行的结果，回答用的是同一个模型。插件在这里的回答所用的事实，是由其规则的较早版本提取的。
 
-**在开发中从未用过的问题上**（LongMemEval-S 中另外 120 道题，题型分布相同，从零开始读取），插件得分为 **93.3%** (112/120)：
+在另外 120 道题上，插件得分为 **93.3%** (112/120)。运行之前我们没有看过这些题，所有笔记也都是从零开始读取的：
 
 | 题型 | 答对 |
 |---|---|
@@ -102,38 +100,41 @@ curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh
 | 日期和时间 | 20/23 |
 | 偏好 | 8/10 |
 
+作为参考，Mem0 在[其研究页面](https://mem0.ai/research)上公布的 LongMemEval 成绩是 94.4。该页面没有说明使用了哪些模型或哪些题目，因此这个数字不能与我们的结果直接比较。
+
 ### LoCoMo
 
-[LoCoMo](https://github.com/snap-research/locomo) 针对两个人之间持续数月的长对话提问。在 361 道开发中从未用过的题目上，插件得分为 **95.3%** (344/361)。
+[LoCoMo](https://github.com/snap-research/locomo) 针对两个人之间持续数月的长对话提问。在 361 道题的样本上，插件得分为 **95.3%** (344/361)。
 
 ### 关于成本
 
-成本指按标价计算的每题大致 API 费用，包括读取整段历史的费用。在 LongMemEval 中，每道题都配有自己的历史，所以插件每道题都要读约 50 段对话。在真实的库里，笔记只读一次，之后只读新增或修改过的笔记，因此大多数问题只需要支付回答的费用。而把完整历史放进提示词，每个问题都要为整段历史付费，这笔成本还会随着库的增大而增加。
+成本是按标价估算的每题 API 费用，包括读取整段历史的费用，但不包括评分的费用。在 LongMemEval 中，每道题都配有自己的历史，所以插件每道题都要读约 50 段对话。在真实的库里，笔记只读一次，之后只读新增或修改过的笔记，因此大多数问题只需要支付回答的费用。而把完整历史放进提示词，每个问题都要为整段历史付费，这笔成本还会随着库的增大而增加。
 
-Mem0 和完整历史的结果来自 AmpUp 内部对这两种方案的运行：同样的 120 道题、同样的模型，并使用 Mem0 自己的基准测试工具；这些结果尚未公开发布。我们使用的脚本在 [`evals/`](../evals) 中；数据集需要另外下载。
+我们使用的脚本在 [`evals/`](../evals) 中；数据集需要另外下载。
 
 ## 安装之前：这个插件在 Obsidian 之外做了什么
 
 Obsidian 要求插件事先说明以下内容。
 
 - **它会在你的电脑上运行程序。** 它会启动 AmpUp Memory 服务器（`ampup-memory`），并在 Obsidian 关闭时将其停止。选择 “My signed-in Claude” 时，它还会运行 `claude` 命令行工具。
-- **它会打开本地端口。** 记忆服务器监听 `127.0.0.1:8094`。选择 “My signed-in Claude” 时，还会有一个小型本地桥接程序监听 `127.0.0.1:8097`。两者都只接受来自本机的连接。
+- **它会打开本地端口。** 记忆服务器监听 `127.0.0.1:8094`。选择 “My signed-in Claude” 时，还会有一个小型本地桥接程序监听 `127.0.0.1:8097`。两者都只接受来自本机的连接，而且桥接程序只响应由本插件启动的记忆服务器。
 - **它会把你的笔记发送给你选择的模型。** 它读取的笔记文本（整个库，或仅你包含的文件夹）会发送给你的模型提供方用于提取事实，每次提问时也会附上相关的事实。不会向 AmpUp 发送任何内容。服务器自带的遥测和更新检查都已关闭。首次使用时，服务器会从它的 GitHub 发布页下载 ONNX Runtime（会校验 sha256，并保存在 `~/.ampup-memory` 中），以便在本地对检索结果排序。
 - **它需要一个模型提供方的账号。** API 密钥保存在库中本插件的设置文件里（`.obsidian/plugins/ampup-memory/data.json`），或从你指定的 `.env` 文件中读取。
-- **它会在笔记之外写入文件。** 记忆保存在库中的 `.ampup-memory/`，这是一个 Obsidian 不会显示的隐藏文件夹，除非你另选文件夹。聊天和保存的回答会写成笔记；它们不会进入记忆，以免旧回答被当作事实重新读入。
+- **它会在笔记之外写入文件。** 记忆保存在库中的 `.ampup-memory/`，这是一个 Obsidian 不会显示的隐藏文件夹，除非你另选文件夹。聊天和保存的回答会写成笔记，这些笔记不会被当作事实重新读入。不过，记忆会在你的电脑上保留你的提问、回答和评分记录，用来从中学习建议。
+- **你删除的内容，它也会忘掉。** 当你编辑或删除一条笔记时，从旧文本中读取的事实会从记忆中清除。重命名或移动笔记则会保留这些事实。
 - **仅限桌面端**，支持 macOS 和 Linux。
 
 ## 值得了解的设置
 
 - **Only these folders / Excluded folders**（仅包含这些文件夹 / 排除的文件夹）：决定哪些内容会进入记忆。
-- **Rebuild memory**（重建记忆）：删除记忆并重新读取整个库（这会产生模型调用费用）。
+- **Rebuild memory**（重建记忆）：删除记忆并重新读取整个库（这会产生模型调用费用）。更新插件后，如果想让旧笔记也按新规则读取，就执行一次；否则只有新增和编辑过的笔记会使用新规则。
 - **Start the server automatically**（自动启动服务器）：关闭后可使用你自己运行的 AmpUp Memory 服务器。在这种模式下，插件只负责提问，不会发送笔记。
 
 ## 故障排查
 
 - **“Server not installed”（服务器未安装）**：运行上面的安装命令，然后在命令面板中运行 “Set up the memory server”（设置记忆服务器），并点击 *I've installed it, start*（已安装，启动）。
 - **服务器没有启动**：查看记忆文件夹（库中的 `.ampup-memory/`）里的 `server.log`。
-- **回答说还没有任何事实**：笔记加载后，提取会在后台进行；大型库第一次需要一些时间。
+- **“No facts yet”（还没有事实）**：笔记加载后，提取会在后台进行；大型库第一次需要一些时间。
 
 ## 开发
 
@@ -145,6 +146,8 @@ node scripts/harness/run.js path/to/vault "What did I decide about the kitchen r
 
 如果你在循环中用 “My signed-in Claude” 运行它，同时又在使用 Claude Code 的 AmpUp Memory 插件，请设置
 `AMPUP_MEMORY_HOOKS=off`，这样测试调用就不会开启记忆会话。插件自身的调用已经设置了它。
+
+`node scripts/test.js` 会检查涉及文件、进程和端口的部分；它不需要服务器或模型。
 
 发布：在 `manifest.json` 和 `versions.json` 中提升 `version`，然后推送一个相同版本号的 tag（`0.1.1`）。发布工作流会附上 `main.js`、`manifest.json` 和 `styles.css`。
 

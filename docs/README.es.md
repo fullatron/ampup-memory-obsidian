@@ -71,11 +71,10 @@ estos pasos. Hay otras formas de instalarlo en el
 
 ### 2. Instala el plugin
 
-- **Desde Obsidian**: Settings → Community plugins → Browse → busca "AmpUp Memory". *(En revisión; hasta que
-  aparezca en la lista, usa BRAT.)*
-- **Con [BRAT](https://github.com/TfTHacker/obsidian42-brat)**: añade la URL de este repositorio como plugin beta.
-- **A mano**: descarga `main.js`, `manifest.json` y `styles.css` de la
-  [última versión](../../../releases/latest) en `<your vault>/.obsidian/plugins/ampup-memory/` y activa el plugin.
+- **Con [BRAT](https://github.com/TfTHacker/obsidian42-brat)**: añade la URL de este repositorio como plugin beta
+  (requiere que haya una [versión publicada](../../../releases)).
+- **A mano**: copia `main.js`, `manifest.json` y `styles.css` de este repositorio en
+  `<your vault>/.obsidian/plugins/ampup-memory/` y activa el plugin.
 
 ### 3. Elige un modelo
 
@@ -85,21 +84,22 @@ Settings → AmpUp Memory → Model:
 |---|---|
 | Claude API key | Una clave de API de Anthropic |
 | OpenAI-compatible | Una clave y una URL base de OpenAI, OpenRouter, Gemini o cualquier API compatible |
-| My signed-in Claude | La herramienta de línea de comandos `claude`, con la sesión iniciada |
+| My signed-in Claude (no key) | La herramienta de línea de comandos `claude`, con la sesión iniciada |
 
-El mismo modelo extrae los hechos de tus notas y redacta las respuestas. Puedes configurar un modelo más barato para
-la extracción: un modelo pequeño (como Claude Haiku) que lea las notas y uno grande (como Claude Opus) que responda
-es la combinación con la que hacemos las pruebas.
+Un modelo lee tus notas y las convierte en hechos; otro redacta las respuestas. Con Claude, el plugin empieza con
+Claude Haiku para leer y Claude Opus para responder, que es la combinación con la que hacemos las pruebas. Con un
+proveedor compatible con OpenAI, un solo modelo hace ambas cosas, salvo que configures un modelo de extracción. Leer una
+bóveda grande con un modelo grande cuesta muchas veces más.
 
 ## Qué tan bien recuerda
 
-Probamos el plugin con dos benchmarks públicos de memoria a largo plazo. Los benchmarks sirvieron para encontrar
-carencias, y cada corrección se escribió como una regla general para notas del día a día; después se comprobó con
-preguntas que nunca se miraron durante el desarrollo.
+Usamos dos benchmarks públicos de memoria a largo plazo para encontrar carencias. Cuando el plugin se equivoca en algo,
+escribimos una regla general para notas del día a día, nunca una para una pregunta de la prueba.
 
-**Configuración:** cada historial de chat se guarda en una bóveda como una nota por conversación, y el plugin lo lee
-exactamente igual que leería el tuyo. Claude Haiku 5.5 extrae los hechos, Claude Opus 5.5 responde y Claude Opus 5.5
-califica cada respuesta frente a la respuesta de referencia del benchmark. Medido en diciembre de 2026.
+**Configuración:** cada historial de chat se guarda en una bóveda como una nota por conversación, y el plugin lee las
+notas. Claude Haiku 5.5 extrae los hechos, Claude Opus 5.5 responde y Claude Opus 5.5 califica cada respuesta frente a
+la respuesta de referencia del benchmark. Medido en diciembre de 2026, antes de los últimos cambios en las reglas del
+plugin.
 
 ### LongMemEval
 
@@ -107,19 +107,18 @@ califica cada respuesta frente a la respuesta de referencia del benchmark. Medid
 una persona, de unas 50 conversaciones (unos 115.000 tokens) cada uno: hechos sueltos, hechos repartidos en varias
 conversaciones, fechas y plazos, cosas que cambiaron, preferencias y preguntas que el historial no puede responder.
 
-Con la misma muestra de 120 preguntas y los mismos modelos:
+Con una muestra de 120 preguntas, la misma que usamos también para encontrar carencias:
 
-| Sistema | Aciertos | Coste aprox. por pregunta |
+| | Aciertos | Coste aprox. por pregunta |
 |---|---|---|
 | **AmpUp Memory para Obsidian** | **95.8%** (115/120) | **~$0.25** |
-| Mem0 | 95.8% (115/120) | ~$0.38 |
 | Historial completo en el prompt (sin memoria) | 96.7% (116/120) | ~$0.50 |
 
-Los tres fallan preguntas distintas: el plugin acertó 3 que Mem0 falló y falló 3 que Mem0 acertó, y frente al
-historial completo ganó 3 y perdió 4.
+Ambas filas son ejecuciones nuestras con el mismo modelo para responder. Las respuestas del plugin en esta tabla usaron
+hechos extraídos con una versión anterior de sus reglas.
 
-**En preguntas que nunca se usaron durante el desarrollo** (otras 120 preguntas de LongMemEval-S, con la misma mezcla
-de tipos, leídas desde cero), el plugin obtuvo un **93.3%** (112/120):
+En otras 120 preguntas, que no habíamos mirado cuando las ejecutamos, y leyendo todas las notas desde cero, el plugin
+obtuvo un **93.3%** (112/120):
 
 | Tipo de pregunta | Aciertos |
 |---|---|
@@ -130,23 +129,24 @@ de tipos, leídas desde cero), el plugin obtuvo un **93.3%** (112/120):
 | Fechas y plazos | 20/23 |
 | Preferencias | 8/10 |
 
+Como referencia, Mem0 declara un 94.4 en LongMemEval en [su página de investigación](https://mem0.ai/research). Esa
+página no dice qué modelos ni qué preguntas se usaron, así que la cifra no se puede comparar directamente con la
+nuestra.
+
 ### LoCoMo
 
 [LoCoMo](https://github.com/snap-research/locomo) pregunta sobre conversaciones largas entre dos personas a lo largo
-de muchos meses. En 361 preguntas que nunca se usaron durante el desarrollo, el plugin obtuvo un **95.3%** (344/361).
+de muchos meses. En una muestra de 361 preguntas, el plugin obtuvo un **95.3%** (344/361).
 
 ### Sobre el coste
 
-El coste es el coste aproximado de API por pregunta a precios de lista, incluida la lectura de todo el historial. En
-LongMemEval cada pregunta trae su propio historial, así que el plugin lee unas 50 conversaciones para cada una. En una
-bóveda real, las notas se leen una vez y después solo las nuevas o modificadas, de modo que la mayoría de las
-preguntas solo pagan la respuesta. Con el historial completo en el prompt se paga todo el historial en cada pregunta,
-y ese coste crece con la bóveda.
+El coste es una estimación del coste de API por pregunta a precios de lista, incluida la lectura de todo el historial
+pero no la calificación. En LongMemEval cada pregunta trae su propio historial, así que el plugin lee unas 50
+conversaciones para cada una. En una bóveda real, las notas se leen una vez y después solo las nuevas o modificadas, de
+modo que la mayoría de las preguntas solo pagan la respuesta. Con el historial completo en el prompt se paga todo el
+historial en cada pregunta, y ese coste crece con la bóveda.
 
-Los resultados de Mem0 y del historial completo provienen de ejecuciones internas de esos sistemas hechas por AmpUp
-con las mismas 120 preguntas y los mismos modelos, usando el propio entorno de benchmark de Mem0; todavía no se han
-publicado. Los scripts que usamos están en [`evals/`](../evals); los conjuntos de
-datos se descargan aparte.
+Los scripts que usamos están en [`evals/`](../evals); los conjuntos de datos se descargan aparte.
 
 ## Antes de instalar: qué hace este plugin fuera de Obsidian
 
@@ -155,7 +155,8 @@ Obsidian pide a los plugins que lo declaren de entrada.
 - **Ejecuta un programa en tu equipo.** Inicia el servidor de AmpUp Memory (`ampup-memory`) y lo detiene cuando se
   cierra Obsidian. Con "My signed-in Claude" también ejecuta la herramienta de línea de comandos `claude`.
 - **Abre puertos locales.** El servidor de memoria escucha en `127.0.0.1:8094`. Con "My signed-in Claude", un pequeño
-  puente local también escucha en `127.0.0.1:8097`. Ambos aceptan conexiones solo desde este equipo.
+  puente local también escucha en `127.0.0.1:8097`. Ambos aceptan conexiones solo desde este equipo, y el puente
+  responde únicamente al servidor de memoria que inició este plugin.
 - **Envía tus notas al modelo que elijas.** El texto de las notas que lee (toda la bóveda o solo las carpetas que
   incluyas) va a tu proveedor de modelos para extraer los hechos, y los hechos relevantes se envían con cada pregunta.
   No se envía nada a AmpUp. La telemetría y las comprobaciones de actualizaciones del propio servidor están
@@ -166,14 +167,18 @@ Obsidian pide a los plugins que lo declaren de entrada.
   indiques.
 - **Escribe archivos fuera de tus notas.** La memoria se guarda en `.ampup-memory/` dentro de tu bóveda, una carpeta
   oculta que Obsidian no muestra, salvo que elijas otra carpeta. Los chats y las respuestas guardadas se escriben como
-  notas; se mantienen fuera de la memoria para que las respuestas antiguas no se vuelvan a leer como hechos.
+  notas, y esas notas no se vuelven a leer como hechos. La memoria sí guarda en tu equipo un registro de tus preguntas,
+  respuestas y valoraciones, del que aprende para dar consejos.
+- **Olvida lo que borras.** Cuando editas o borras una nota, los hechos leídos de su texto anterior se eliminan de la
+  memoria. Si cambias el nombre de una nota o la mueves, se conservan.
 - **Solo para escritorio**, en macOS y Linux.
 
 ## Ajustes que conviene conocer
 
 - **Only these folders / Excluded folders** (solo estas carpetas / carpetas excluidas): qué se envía a la memoria.
 - **Rebuild memory** (reconstruir la memoria): borra la memoria y vuelve a leer toda la bóveda (esto consume llamadas
-  al modelo).
+  al modelo). Hazlo después de una actualización si quieres que las notas antiguas se lean con las reglas nuevas; si
+  no, solo las usan las notas nuevas y las editadas.
 - **Start the server automatically** (iniciar el servidor automáticamente): desactívalo para usar un servidor de
   AmpUp Memory que ejecutes tú. En ese modo el plugin solo hace preguntas; no envía notas.
 
@@ -183,8 +188,8 @@ Obsidian pide a los plugins que lo declaren de entrada.
   memory server" (configurar el servidor de memoria) desde la paleta de comandos, y haz clic en *I've installed it,
   start*.
 - **El servidor no arrancó**: revisa `server.log` en la carpeta de la memoria (`.ampup-memory/` en tu bóveda).
-- **Las respuestas dicen que aún no hay hechos**: la extracción se ejecuta en segundo plano después de cargar las
-  notas; las bóvedas grandes tardan un rato la primera vez.
+- **"No facts yet"** (aún no hay hechos): la extracción se ejecuta en segundo plano después de cargar las notas; las
+  bóvedas grandes tardan un rato la primera vez.
 
 ## Desarrollo
 
@@ -198,6 +203,8 @@ node scripts/harness/run.js path/to/vault "What did I decide about the kitchen r
 Si lo ejecutas en bucle con "My signed-in Claude" y además usas el plugin de AmpUp Memory para Claude Code, define
 `AMPUP_MEMORY_HOOKS=off` para que las llamadas de prueba no abran sesiones de memoria. Las llamadas del propio plugin
 ya lo definen.
+
+`node scripts/test.js` comprueba las partes que tocan archivos, procesos y puertos; no necesita servidor ni modelo.
 
 Versiones: sube `version` en `manifest.json` y `versions.json`, y luego publica una etiqueta con la misma versión
 (`0.1.1`). El flujo de publicación adjunta `main.js`, `manifest.json` y `styles.css`.

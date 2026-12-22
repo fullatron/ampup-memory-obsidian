@@ -74,12 +74,10 @@ il vous affiche ces étapes. Les autres méthodes d'installation sont décrites 
 
 ### 2. Installer le plugin
 
-- **Depuis Obsidian** : Paramètres → Modules complémentaires de la communauté → Parcourir → recherchez « AmpUp Memory ».
-  *(En cours d'examen ; en attendant qu'il soit référencé, utilisez BRAT.)*
-- **Avec [BRAT](https://github.com/TfTHacker/obsidian42-brat)** : ajoutez l'URL de ce dépôt comme plugin bêta.
-- **À la main** : téléchargez `main.js`, `manifest.json` et `styles.css` depuis la
-  [dernière version](../../../releases/latest) dans `<your vault>/.obsidian/plugins/ampup-memory/`, puis activez le
-  plugin.
+- **Avec [BRAT](https://github.com/TfTHacker/obsidian42-brat)** : ajoutez l'URL de ce dépôt comme plugin bêta
+  (il faut qu'une [release](../../../releases) soit publiée).
+- **À la main** : copiez `main.js`, `manifest.json` et `styles.css` de ce dépôt dans
+  `<your vault>/.obsidian/plugins/ampup-memory/`, puis activez le plugin.
 
 ### 3. Choisir un modèle
 
@@ -89,22 +87,22 @@ Paramètres → AmpUp Memory → Model :
 |---|---|
 | Claude API key | Une clé API Anthropic |
 | OpenAI-compatible | Une clé et une URL de base pour OpenAI, OpenRouter, Gemini ou toute API compatible |
-| My signed-in Claude | L'outil en ligne de commande `claude`, connecté à votre compte |
+| My signed-in Claude (no key) | L'outil en ligne de commande `claude`, connecté à votre compte |
 
-Le même modèle extrait les faits de vos notes et rédige les réponses. Vous pouvez choisir un modèle moins cher pour
-l'extraction : c'est avec un petit modèle (comme Claude Haiku) pour lire les notes et un grand (comme Claude Opus)
-pour répondre que nous faisons nos tests.
+Un modèle lit vos notes et les transforme en faits ; un autre rédige les réponses. Avec Claude, le plugin démarre avec
+Claude Haiku pour la lecture et Claude Opus pour les réponses, la combinaison avec laquelle nous faisons nos tests. Avec
+un fournisseur compatible OpenAI, un seul modèle fait les deux, sauf si vous définissez un modèle d'extraction. Lire un
+gros coffre avec un grand modèle coûte de nombreuses fois plus cher.
 
 ## Qualité de la mémoire
 
-Nous testons le plugin sur deux benchmarks publics de mémoire à long terme. Ils nous ont servi à repérer les
-lacunes, et chaque correction a été écrite comme une règle générale valable pour des notes de tous les jours, puis
-vérifiée sur des questions jamais consultées pendant le développement.
+Nous utilisons deux benchmarks publics de mémoire à long terme pour repérer les lacunes. Quand le plugin se trompe, nous
+écrivons une règle générale valable pour des notes de tous les jours, jamais une règle pour une question du test.
 
 **Configuration :** chaque historique de conversation est enregistré dans un coffre, à raison d'une note par
-conversation, et le plugin le lit exactement comme il lirait le vôtre. Claude Haiku 5.5 extrait les faits, Claude
-Opus 5.5 répond, et Claude Opus 5.5 évalue chaque réponse par rapport à la réponse de référence du benchmark. Mesures
-effectuées en décembre 2026.
+conversation, et le plugin lit les notes. Claude Haiku 5.5 extrait les faits, Claude Opus 5.5 répond, et Claude Opus 5.5
+évalue chaque réponse par rapport à la réponse de référence du benchmark. Mesures effectuées en décembre 2026, avant les
+dernières modifications des règles du plugin.
 
 ### LongMemEval
 
@@ -113,19 +111,18 @@ conversation d'une personne, d'environ 50 conversations (environ 115 000 tokens)
 répartis sur plusieurs conversations, dates et chronologie, informations qui ont changé, préférences, et questions
 auxquelles l'historique ne permet pas de répondre.
 
-Sur le même échantillon de 120 questions, avec les mêmes modèles :
+Sur un échantillon de 120 questions, celui qui nous a aussi servi à repérer les lacunes :
 
-| Système | Réponses correctes | Coût approx. par question |
+| | Réponses correctes | Coût approx. par question |
 |---|---|---|
 | **AmpUp Memory pour Obsidian** | **95.8%** (115/120) | **~$0.25** |
-| Mem0 | 95.8% (115/120) | ~$0.38 |
 | Historique complet dans le prompt (sans mémoire) | 96.7% (116/120) | ~$0.50 |
 
-Les trois ne se trompent pas sur les mêmes questions : le plugin a répondu juste à 3 questions que Mem0 a manquées et
-en a manqué 3 que Mem0 a réussies ; face à l'historique complet, il en a gagné 3 et perdu 4.
+Les deux lignes proviennent de nos propres exécutions, avec le même modèle pour répondre. Les réponses du plugin
+s'appuient ici sur des faits extraits par une version antérieure de ses règles.
 
-**Sur des questions jamais utilisées pendant le développement** (120 autres questions de LongMemEval-S, même
-répartition des types, lues à partir de zéro), le plugin a obtenu **93.3%** (112/120) :
+Sur 120 autres questions, que nous n'avions pas consultées au moment de les lancer, et avec toutes les notes lues à
+partir de zéro, le plugin a obtenu **93.3%** (112/120) :
 
 | Type de question | Réponses correctes |
 |---|---|
@@ -136,23 +133,23 @@ répartition des types, lues à partir de zéro), le plugin a obtenu **93.3%** (
 | Dates et chronologie | 20/23 |
 | Préférences | 8/10 |
 
+À titre de référence, Mem0 annonce 94.4 sur LongMemEval sur [sa page de recherche](https://mem0.ai/research). Cette page
+ne précise ni les modèles ni les questions utilisés : ce chiffre ne peut donc pas être comparé directement au nôtre.
+
 ### LoCoMo
 
 [LoCoMo](https://github.com/snap-research/locomo) porte sur de longues conversations entre deux personnes, étalées sur
-de nombreux mois. Sur 361 questions jamais utilisées pendant le développement, le plugin a obtenu **95.3%** (344/361).
+de nombreux mois. Sur un échantillon de 361 questions, le plugin a obtenu **95.3%** (344/361).
 
 ### À propos du coût
 
-Le coût correspond au coût API approximatif par question aux tarifs publics, lecture de tout l'historique comprise.
-Dans LongMemEval, chaque question arrive avec son propre historique : le plugin lit donc environ 50 conversations
-pour chacune. Dans un vrai coffre, les notes sont lues une fois, puis seules les notes nouvelles ou modifiées le
-sont : la plupart des questions ne coûtent que la réponse. Avec l'historique complet dans le prompt, on paie tout
-l'historique à chaque question, et ce coût augmente avec la taille du coffre.
+Le coût est une estimation du coût API par question aux tarifs publics, lecture de tout l'historique comprise, mais
+sans l'évaluation des réponses. Dans LongMemEval, chaque question arrive avec son propre historique : le plugin lit donc
+environ 50 conversations pour chacune. Dans un vrai coffre, les notes sont lues une fois, puis seules les notes
+nouvelles ou modifiées le sont : la plupart des questions ne coûtent que la réponse. Avec l'historique complet dans le
+prompt, on paie tout l'historique à chaque question, et ce coût augmente avec la taille du coffre.
 
-Les résultats de Mem0 et de l'historique complet proviennent d'exécutions internes de ces systèmes par AmpUp, sur les
-mêmes 120 questions et avec les mêmes modèles, à l'aide du propre outil de benchmark de Mem0 ; ils ne sont pas
-encore publiés. Les scripts utilisés se trouvent dans [`evals/`](../evals) ; les jeux de
-données se téléchargent séparément.
+Les scripts utilisés se trouvent dans [`evals/`](../evals) ; les jeux de données se téléchargent séparément.
 
 ## Avant d'installer : ce que ce plugin fait en dehors d'Obsidian
 
@@ -162,7 +159,7 @@ Obsidian demande aux plugins de le déclarer d'emblée.
   fermeture d'Obsidian. Avec « My signed-in Claude », il lance aussi l'outil en ligne de commande `claude`.
 - **Il ouvre des ports locaux.** Le serveur de mémoire écoute sur `127.0.0.1:8094`. Avec « My signed-in Claude », une
   petite passerelle locale écoute aussi sur `127.0.0.1:8097`. Les deux n'acceptent que les connexions venant de cette
-  machine.
+  machine, et la passerelle ne répond qu'au serveur de mémoire lancé par ce plugin.
 - **Il envoie vos notes au modèle que vous choisissez.** Le texte des notes qu'il lit (tout le coffre, ou seulement
   les dossiers que vous incluez) est envoyé à votre fournisseur de modèle pour l'extraction des faits, et les faits
   pertinents accompagnent chaque question. Rien n'est envoyé à AmpUp. La télémétrie et la recherche de mises à jour
@@ -173,8 +170,11 @@ Obsidian demande aux plugins de le déclarer d'emblée.
   que vous lui indiquez.
 - **Il écrit des fichiers en dehors de vos notes.** La mémoire est stockée dans `.ampup-memory/` à l'intérieur de
   votre coffre, un dossier caché qu'Obsidian n'affiche pas, sauf si vous choisissez un autre dossier. Les
-  conversations et les réponses enregistrées sont écrites sous forme de notes ; elles sont exclues de la mémoire pour
-  que d'anciennes réponses ne soient pas relues comme des faits.
+  conversations et les réponses enregistrées sont écrites sous forme de notes, et ces notes ne sont pas relues comme des
+  faits. La mémoire conserve en revanche, sur votre machine, une trace de vos questions, des réponses et de vos
+  évaluations, pour en tirer des conseils.
+- **Il oublie ce que vous supprimez.** Quand vous modifiez ou supprimez une note, les faits tirés de son ancien texte
+  sont effacés de la mémoire. Si vous renommez ou déplacez une note, ils sont conservés.
 - **Ordinateur uniquement**, sous macOS et Linux.
 
 ## Paramètres utiles
@@ -182,7 +182,8 @@ Obsidian demande aux plugins de le déclarer d'emblée.
 - **Only these folders / Excluded folders** (uniquement ces dossiers / dossiers exclus) : ce qui est envoyé à la
   mémoire.
 - **Rebuild memory** (reconstruire la mémoire) : supprime la mémoire et relit tout le coffre (ce qui entraîne des
-  appels au modèle).
+  appels au modèle). Faites-le après une mise à jour si vous voulez que les anciennes notes soient lues avec les
+  nouvelles règles ; sinon, seules les notes nouvelles ou modifiées les utilisent.
 - **Start the server automatically** (démarrer le serveur automatiquement) : désactivez-le pour utiliser un serveur
   AmpUp Memory que vous gérez vous-même. Dans ce mode, le plugin se contente de poser des questions ; il n'envoie pas
   de notes.
@@ -194,8 +195,8 @@ Obsidian demande aux plugins de le déclarer d'emblée.
   *I've installed it, start* (c'est installé, démarrer).
 - **Le serveur n'a pas démarré** : consultez `server.log` dans le dossier de la mémoire (`.ampup-memory/` dans votre
   coffre).
-- **Les réponses indiquent qu'il n'y a pas encore de faits** : l'extraction tourne en arrière-plan une fois les notes
-  chargées ; la première fois, les gros coffres prennent un moment.
+- **« No facts yet »** (pas encore de faits) : l'extraction tourne en arrière-plan une fois les notes chargées ; la
+  première fois, les gros coffres prennent un moment.
 
 ## Développement
 
@@ -209,6 +210,9 @@ node scripts/harness/run.js path/to/vault "What did I decide about the kitchen r
 Si vous le lancez en boucle avec « My signed-in Claude » et que vous utilisez aussi le plugin AmpUp Memory pour Claude
 Code, définissez `AMPUP_MEMORY_HOOKS=off` pour que les appels de test n'ouvrent pas de sessions de mémoire. Les appels
 du plugin lui-même le définissent déjà.
+
+`node scripts/test.js` vérifie les parties qui touchent aux fichiers, aux processus et aux ports ; il n'a besoin ni de
+serveur ni de modèle.
 
 Publication d'une version : augmentez `version` dans `manifest.json` et `versions.json`, puis poussez un tag portant
 le même numéro de version (`0.1.1`). Le workflow de release joint `main.js`, `manifest.json` et `styles.css`.

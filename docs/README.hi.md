@@ -71,11 +71,10 @@ curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh
 
 ### 2. Plugin install करें
 
-- **Obsidian से**: Settings → Community plugins → Browse → "AmpUp Memory" खोजें। *(Review चल रहा है; list होने तक
-  BRAT इस्तेमाल करें।)*
-- **[BRAT](https://github.com/TfTHacker/obsidian42-brat) से**: इस repository का URL beta plugin के रूप में जोड़ें।
-- **हाथ से**: [latest release](../../../releases/latest) से `main.js`, `manifest.json` और `styles.css` download करके
-  `<your vault>/.obsidian/plugins/ampup-memory/` में रखें, फिर plugin चालू करें।
+- **[BRAT](https://github.com/TfTHacker/obsidian42-brat) से**: इस repository का URL beta plugin के रूप में जोड़ें (इसके
+  लिए एक published [release](../../../releases) होनी चाहिए)।
+- **हाथ से**: इस repository से `main.js`, `manifest.json` और `styles.css` को
+  `<your vault>/.obsidian/plugins/ampup-memory/` में copy करें, फिर plugin चालू करें।
 
 ### 3. Model चुनें
 
@@ -85,21 +84,21 @@ Settings → AmpUp Memory → Model:
 |---|---|
 | Claude API key | एक Anthropic API key |
 | OpenAI-compatible | OpenAI, OpenRouter, Gemini या किसी भी compatible API की key और base URL |
-| My signed-in Claude (मेरा signed-in Claude) | `claude` command-line tool, signed in |
+| My signed-in Claude (no key) (मेरा signed-in Claude, key की ज़रूरत नहीं) | `claude` command-line tool, signed in |
 
-वही model आपके notes से facts निकालता है और जवाब लिखता है। Facts निकालने के लिए आप कोई सस्ता model चुन सकते हैं:
-हम इसी तरह test करते हैं, एक छोटा model (जैसे Claude Haiku) notes पढ़ता है और एक बड़ा model (जैसे Claude Opus) जवाब
-देता है।
+एक model आपके notes पढ़कर उन्हें facts में बदलता है; दूसरा जवाब लिखता है। Claude के साथ, शुरुआती setting में Claude
+Haiku पढ़ता है और Claude Opus जवाब देता है, और हम इसी तरह test करते हैं। OpenAI-compatible provider के साथ, जब तक आप
+अलग extraction model set न करें, एक ही model दोनों काम करता है। बड़े vault को बड़े model से पढ़वाने का खर्च कई गुना
+ज़्यादा होता है।
 
 ## यह कितना अच्छा याद रखता है
 
-हम plugin को long-term memory के दो public benchmarks पर test करते हैं। Benchmarks का इस्तेमाल कमियाँ ढूँढने के लिए
-किया गया, और हर fix रोज़मर्रा के notes के लिए एक सामान्य नियम के रूप में लिखा गया, फिर उन सवालों पर जाँचा गया जिन्हें
-development के दौरान कभी देखा ही नहीं गया था।
+हम कमियाँ ढूँढने के लिए long-term memory के दो public benchmarks इस्तेमाल करते हैं। जब plugin कुछ गलत करता है, तो हम
+रोज़मर्रा के notes के लिए एक सामान्य नियम लिखते हैं, किसी test के सवाल के लिए कभी नहीं।
 
-**Setup:** हर chat history को एक vault में save किया जाता है, हर conversation का एक note, और plugin उसे ठीक वैसे ही
-पढ़ता है जैसे आपके notes पढ़ता। Claude Haiku 5.5 facts निकालता है, Claude Opus 5.5 जवाब देता है, और Claude Opus 5.5
-हर जवाब को benchmark के reference answer से मिलाकर grade करता है। दिसंबर 2026 में मापा गया।
+**Setup:** हर chat history को एक vault में save किया जाता है, हर conversation का एक note, और plugin उन notes को पढ़ता
+है। Claude Haiku 5.5 facts निकालता है, Claude Opus 5.5 जवाब देता है, और Claude Opus 5.5 हर जवाब को benchmark के
+reference answer से मिलाकर grade करता है। दिसंबर 2026 में मापा गया, plugin के नियमों में हुए सबसे नए बदलावों से पहले।
 
 ### LongMemEval
 
@@ -107,19 +106,18 @@ development के दौरान कभी देखा ही नहीं �
 सवाल पूछता है, जिसमें हर बार लगभग 50 conversations (लगभग 115,000 tokens) होती हैं: एक fact, कई conversations में
 बिखरे facts, तारीखें और समय, बदली हुई बातें, पसंद, और ऐसे सवाल जिनका जवाब history में है ही नहीं।
 
-उसी 120-सवालों के sample पर, उन्हीं models के साथ:
+120 सवालों के एक sample पर, जिसे हमने कमियाँ ढूँढने के लिए भी इस्तेमाल किया:
 
-| System | सही | प्रति सवाल अनुमानित लागत |
+| | सही | प्रति सवाल अनुमानित लागत |
 |---|---|---|
 | **AmpUp Memory for Obsidian** | **95.8%** (115/120) | **~$0.25** |
-| Mem0 | 95.8% (115/120) | ~$0.38 |
 | पूरी history prompt में (कोई memory नहीं) | 96.7% (116/120) | ~$0.50 |
 
-तीनों अलग-अलग सवाल गलत करते हैं: plugin ने 3 ऐसे सवालों के सही जवाब दिए जो Mem0 से छूट गए, और 3 ऐसे गलत किए जिनका
-Mem0 ने सही जवाब दिया; पूरी history के मुकाबले उसने 3 जीते और 4 हारे।
+दोनों पंक्तियाँ हमारे अपने runs की हैं, और दोनों में जवाब देने वाला model एक ही है। यहाँ plugin के जवाबों में वे facts
+इस्तेमाल हुए जो उसके नियमों के एक पुराने version से निकाले गए थे।
 
-**Development के दौरान कभी इस्तेमाल न हुए सवालों पर** (LongMemEval-S के दूसरे 120 सवाल, उसी तरह के प्रकारों का मिश्रण,
-शुरुआत से पढ़े गए), plugin ने **93.3%** (112/120) स्कोर किया:
+120 दूसरे सवालों पर, जिन्हें run करते समय तक हमने देखा नहीं था, और हर note को शुरुआत से पढ़कर, plugin ने **93.3%**
+(112/120) स्कोर किया:
 
 | सवाल का प्रकार | सही |
 |---|---|
@@ -130,21 +128,23 @@ Mem0 ने सही जवाब दिया; पूरी history के म
 | तारीखें और समय | 20/23 |
 | पसंद | 8/10 |
 
+संदर्भ के लिए, Mem0 [अपने research page](https://mem0.ai/research) पर LongMemEval में 94.4 का स्कोर बताता है। उस page पर
+यह नहीं लिखा है कि कौन से models या सवाल इस्तेमाल हुए, इसलिए इस संख्या की हमारे नतीजों से सीधी तुलना नहीं की जा सकती।
+
 ### LoCoMo
 
 [LoCoMo](https://github.com/snap-research/locomo) दो लोगों के बीच कई महीनों तक चली लंबी बातचीत के बारे में सवाल
-पूछता है। Development के दौरान कभी इस्तेमाल न हुए 361 सवालों पर plugin ने **95.3%** (344/361) स्कोर किया।
+पूछता है। 361 सवालों के एक sample पर plugin ने **95.3%** (344/361) स्कोर किया।
 
 ### लागत के बारे में
 
-लागत list prices पर प्रति सवाल अनुमानित API खर्च है, जिसमें पूरी history पढ़ने का खर्च भी शामिल है। LongMemEval में
-हर सवाल के साथ उसकी अपनी history आती है, इसलिए plugin हर सवाल के लिए लगभग 50 conversations पढ़ता है। असली vault में
-notes एक बार पढ़े जाते हैं, उसके बाद सिर्फ़ नए या बदले हुए notes, इसलिए ज़्यादातर सवालों पर सिर्फ़ जवाब का खर्च आता
-है। पूरी history prompt में डालने पर हर सवाल पर पूरी history का खर्च आता है, और यह खर्च vault के साथ बढ़ता जाता है।
+लागत list prices पर प्रति सवाल API खर्च का अनुमान है, जिसमें पूरी history पढ़ने का खर्च शामिल है, लेकिन grading का
+नहीं। LongMemEval में हर सवाल के साथ उसकी अपनी history आती है, इसलिए plugin हर सवाल के लिए लगभग 50 conversations पढ़ता
+है। असली vault में notes एक बार पढ़े जाते हैं, उसके बाद सिर्फ़ नए या बदले हुए notes, इसलिए ज़्यादातर सवालों पर सिर्फ़
+जवाब का खर्च आता है। पूरी history prompt में डालने पर हर सवाल पर पूरी history का खर्च आता है, और यह खर्च vault के साथ
+बढ़ता जाता है।
 
-Mem0 और पूरी history वाले नतीजे AmpUp के उन systems के internal runs से हैं, जो उन्हीं 120 सवालों पर, उन्हीं models
-के साथ, Mem0 के अपने benchmark harness से चलाए गए; ये अभी publish नहीं हुए हैं। हमारी इस्तेमाल की गई scripts
-[`evals/`](../evals) में हैं; datasets अलग से download करने होते हैं।
+हमारी इस्तेमाल की गई scripts [`evals/`](../evals) में हैं; datasets अलग से download करने होते हैं।
 
 ## Install करने से पहले: यह plugin Obsidian के बाहर क्या करता है
 
@@ -153,7 +153,8 @@ Obsidian चाहता है कि plugins ये बातें पहल�
 - **यह आपके computer पर एक program चलाता है।** यह AmpUp Memory server (`ampup-memory`) शुरू करता है और Obsidian बंद
   होने पर उसे रोक देता है। "My signed-in Claude" के साथ यह `claude` command-line tool भी चलाता है।
 - **यह local ports खोलता है।** Memory server `127.0.0.1:8094` पर सुनता है। "My signed-in Claude" के साथ, एक छोटा
-  local bridge `127.0.0.1:8097` पर भी सुनता है। दोनों सिर्फ़ इसी मशीन से connections लेते हैं।
+  local bridge `127.0.0.1:8097` पर भी सुनता है। दोनों सिर्फ़ इसी मशीन से connections लेते हैं, और bridge सिर्फ़ उसी
+  memory server को जवाब देता है जिसे इस plugin ने शुरू किया है।
 - **यह आपके notes आपके चुने model को भेजता है।** जिन notes को यह पढ़ता है उनका text (पूरा vault, या सिर्फ़ आपके
   शामिल किए folders) facts निकालने के लिए आपके model provider को जाता है, और हर सवाल के साथ उससे मेल खाते facts जाते
   हैं। AmpUp को कुछ नहीं भेजा जाता। Server की अपनी telemetry और update checks बंद हैं। पहली बार इस्तेमाल पर server,
@@ -164,14 +165,18 @@ Obsidian चाहता है कि plugins ये बातें पहल�
   देते हैं।
 - **यह आपके notes के बाहर भी files लिखता है।** Memory आपके vault के अंदर `.ampup-memory/` में रखी जाती है, जो एक
   hidden folder है और Obsidian में नहीं दिखता, जब तक आप कोई दूसरा folder न चुनें। Chats और saved जवाब notes के रूप
-  में लिखे जाते हैं; उन्हें memory से बाहर रखा जाता है ताकि पुराने जवाब दोबारा facts की तरह न पढ़े जाएँ।
+  में लिखे जाते हैं, और वे notes दोबारा facts की तरह नहीं पढ़े जाते। हाँ, memory आपके सवालों, जवाबों और ratings का
+  record आपकी मशीन पर रखती है, ताकि उनसे सलाह सीख सके।
+- **आप जो delete करते हैं, उसे यह भूल जाता है।** जब आप कोई note edit या delete करते हैं, तो उसके पुराने text से पढ़े गए
+  facts memory से मिटा दिए जाते हैं। Note का नाम बदलने या उसे दूसरी जगह ले जाने पर facts बने रहते हैं।
 - **सिर्फ़ Desktop**, macOS और Linux पर।
 
 ## जानने लायक settings
 
 - **Only these folders / Excluded folders** (सिर्फ़ ये folders / बाहर रखे गए folders): memory में क्या भेजा जाए।
 - **Rebuild memory** (memory दोबारा बनाएँ): memory मिटाकर पूरा vault फिर से पढ़ता है (इसमें model calls का खर्च आता
-  है)।
+  है)। Update के बाद अगर आप चाहते हैं कि पुराने notes भी नए नियमों से पढ़े जाएँ, तो इसे चलाएँ; वरना नए नियम सिर्फ़ नए और
+  edit किए गए notes पर लागू होते हैं।
 - **Start the server automatically** (server अपने-आप शुरू करें): अगर आप अपना खुद का AmpUp Memory server चलाते हैं तो
   इसे बंद करें। उस mode में plugin सिर्फ़ सवाल पूछता है; notes नहीं भेजता।
 
@@ -181,8 +186,8 @@ Obsidian चाहता है कि plugins ये बातें पहल�
   the memory server" (memory server set up करें) चलाएँ और *I've installed it, start* (install कर लिया, शुरू करें) पर
   click करें।
 - **Server शुरू नहीं हुआ**: memory folder (आपके vault में `.ampup-memory/`) में `server.log` पढ़ें।
-- **जवाब में लिखा आता है कि अभी कोई facts नहीं हैं**: notes load होने के बाद extraction background में चलता है; बड़े
-  vaults में पहली बार थोड़ा समय लगता है।
+- **"No facts yet"** (अभी कोई facts नहीं हैं): notes load होने के बाद extraction background में चलता है; बड़े vaults में
+  पहली बार थोड़ा समय लगता है।
 
 ## Development
 
@@ -196,6 +201,9 @@ node scripts/harness/run.js path/to/vault "What did I decide about the kitchen r
 अगर आप इसे "My signed-in Claude" के साथ loop में चलाते हैं और Claude Code के लिए AmpUp Memory plugin भी इस्तेमाल करते
 हैं, तो `AMPUP_MEMORY_HOOKS=off` set करें ताकि test calls memory sessions न खोलें। Plugin की अपनी calls में यह पहले से
 set है।
+
+`node scripts/test.js` उन हिस्सों को जाँचता है जो files, processes और ports से जुड़े हैं; इसे किसी server या model की
+ज़रूरत नहीं।
 
 Releases: `manifest.json` और `versions.json` में `version` बढ़ाएँ, फिर उसी version (`0.1.1`) का tag push करें। Release
 workflow `main.js`, `manifest.json` और `styles.css` attach करता है।
