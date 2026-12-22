@@ -1,0 +1,1080 @@
+// AmpUp Memory for Obsidian.
+// Notes are sent to a local AmpUp Memory server, which turns them into dated facts with an
+// OpenAI-compatible model. "Ask memory" searches those facts and answers with the same model.
+const { Plugin, ItemView, PluginSettingTab, Setting, Modal, Notice, requestUrl, MarkdownRenderer, TFile, normalizePath } = require("obsidian");
+
+const CHAT_VIEW = "ampup-memory-chat";
+const DEFAULTS = {
+  chatFolder: "Chats",
+  serverUrl: "http://127.0.0.1:8094",
+  // "anthropic": Claude through the native Messages API (answers here, extraction in the server).
+  // "openai": any OpenAI-compatible /chat/completions API (OpenAI, OpenRouter, Gemini, …).
+  // "claude-code" (the default): your signed-in Claude Code, through the claude CLI. No API key needed.
+  provider: "claude-code", // or "anthropic", or "openai"
+  claudePath: "", // claude-code: path to the claude CLI (found on PATH when empty)
+  claudeModel: "opus", // claude-code: model alias or id passed to --model
+  claudeExtractModel: "", // claude-code: optional cheaper model for extraction (e.g. haiku); empty = claudeModel
+  bridgePort: 8097, // claude-code: local OpenAI-style endpoint the memory server extracts through
+  envFile: "", // optional .env file the API key is read from (ANTHROPIC_API_KEY / OPENAI_API_KEY / LLM_API_KEY)
+  effort: "medium", // Claude only: effort for normal questions
+  deepEffort: "high", // Claude only: effort for deep questions
+  // The model, for both fact extraction (by the server) and answers (by this plugin).
+  llmBaseUrl: "https://api.openai.com/v1",
+  llmApiKey: "",
+  llmModel: "gpt-4o-mini",
+  llmMaxTokens: 2048,
+  llmExtraBody: "{}", // JSON merged into each answer request, for provider quirks
+  extractBaseUrl: "", // optional: a different URL for the server's extraction calls
+  extractModel: "", // optional: a different (cheaper) model for extraction
+  fallbackModel: "", // optional: answer with this model when the main one is busy or out of quota
+  // The server, started by the plugin when it isn't already running.
+  autoStart: true,
+  binaryPath: "",
+  storeDir: "",
+  extractParallel: 2,
+  // What to send.
+  includeFolders: "", // comma-separated; when set, only notes under these folders are sent
+  excludeFolders: ".obsidian, templates",
+  topFacts: 200, // facts per answer: enough that a question spanning many notes finds all of them
+  // Deep questions (plans, itineraries, comparisons, summaries over many notes).
+  deepQueries: 6, // how many searches the model may split a deep question into
+  extraQueries: 3, // extra searches the (extraction) model writes for each question, in the words my notes would use; 0 = off
+  deepFacts: 120, // facts per search in deep mode
+  deepExcerpts: 12, // note excerpts in deep mode
+  deepMaxTokens: 8000,
+  deepTimeoutSecs: 180,
+};
+
+// The memory's schema: what kinds of facts a personal vault holds. Written to the memory folder on first start,
+// because Obsidian installs only main.js, manifest.json and styles.css.
+// The extraction goal: what AmpUp Memory reads out of each note. A vault holds journals, meeting and 1:1 notes, project
+// pages, reading notes, travel logs, AI chats I saved and content clipped from the web; later I ask about any detail of
+// them ("what did Priya advise?", "how much have I spent on the trip?", "what did I decide about the theme?"). So every
+// detail is kept as its own dated fact, with whose it is: one subject type, exhaustive statements, every amount and date.
+const SCHEMA = {
+  name: "obsidian", version: 8, mode: "open", default_type: "topic",
+  description: "Remember the vault's owner across all their notes: what they wrote, said, preferred, did, planned and changed, " +
+    "and what the content they saved says about places, things and topics, as of any date they ask about.",
+  types: {
+    topic: {
+      description: "The specific thing a fact is about, in 1-4 words, with the same name for the same thing in every note: " +
+        "me (the vault's owner), my car, the Q3 roadmap, Dr. Patel, the running plan, the Lisbon trip, Atomic Habits.",
+      predicates: {
+        user_fact: { type: "text", card: "many", description: "A fact about me, however briefly or in passing I said it: background, " +
+          "where I studied, lived or work, family, pets, possessions, favourites, how long I have done something, health, numbers; with its " +
+          "specifics: amounts spent, prices, counts, page counts, distances and durations with their units" },
+        preference: { type: "text", card: "many", description: "What I like, dislike, want, avoid, or my habits and goals" },
+        event: { type: "text", card: "many", description: "Something I did, bought, attended, finished or experienced, dated to when it " +
+          "happened (as I say it, e.g. 'finished in January 2023'), not to when I wrote it down" },
+        plan: { type: "text", card: "many", description: "Something I plan, intend or decided to do, with its date, budget or constraints" },
+        update: { type: "text", card: "many", description: "Something that changed from before (moved, switched, a new count): the new " +
+          "state and, if stated, the old one" },
+        detail: { type: "text", card: "many", description: "One specific claim from content I saved or a note about a place, thing or " +
+          "topic: what to see, do, try or order; cost, hours, location, best season, how to get there, booking; a method, product, name or " +
+          "number; with who said it (creator, author) when the note names them" },
+        assistant_said: { type: "text", card: "many", description: "In a chat I saved with an AI assistant (ChatGPT, Claude): one specific thing it gave, " +
+          "one item of a list (with its position, e.g. 'idea 3 of 10'), one ingredient, step, product, title, name, amount or number, " +
+          "with its details. One fact per item, never a summary of the list" },
+      },
+    },
+  },
+  guidance: [
+    "A note may be my own writing (a journal entry, meeting or 1:1 notes, a project page, reading notes), a chat I saved " +
+      "(lines from 'Me' or 'User' are mine; the other side is an AI assistant), or content I clipped from someone else (its frontmatter or header names a source, creator or author). In saved content, the facts are " +
+      "details about the places, things and topics it covers, not things I did; that I saved it is the only fact about me.",
+    "When a note is split into parts, each episode holds one new part, with earlier lines of the same note above it as context. " +
+      "Record facts only from the New part; use the earlier lines just to resolve what 'it', 'that' or 'the second one' refers to.",
+    "Only claims the note states outright. No guesses.",
+    "Be exhaustive: a later question may ask about any one detail of this note, so record every detail, not a summary. A long note " +
+      "holds 30-80 facts.",
+    "Record every personal detail I mention in passing, even inside a note about something else (e.g. 'since I moved to Berlin', " +
+      "'as a night owl', 'I've been learning Spanish for a year').",
+    "Asides are facts of their own: what I bought, started, finished or decided, said on the way to something else ('I picked up a " +
+      "standing desk today, how should I set it up?', 'by the way, I also signed up for a pottery class') gets its own dated fact.",
+    "What I ask for help with shows what I'm doing: when a note or saved chat asks about something (French podcasts, a 10k training " +
+      "plan, renovating the kitchen), record that I'm learning, planning or working on it, with the date.",
+    "When a list is given, write one fact per item, in order, naming its position and its specifics (names, brands, amounts, " +
+      "durations, sub-details). Never write only 'listed 15 ideas including...'.",
+    "Date each event to when it happened, as I say it ('I finished it in January', 'last weekend', 'two weeks ago' resolved against " +
+      "the note's date). Say the date of the event in the fact itself; the note's date is only when it was written.",
+    "Record every amount and count I state, with its date and what it was for: money spent and where, items bought, page counts, " +
+      "distances, times, scores. I total and compare these across notes (what the trip cost, how many books this year), so none can be skipped.",
+    "Say whose each fact is: what I did or own, what I plan, what a creator or author says, and what an assistant only suggested. " +
+      "Never state a suggestion as something I did.",
+    "Turn relative dates ('yesterday', 'last month') into absolute ones using the note's date; keep durations ('for three months') " +
+      "as said, too.",
+    "Keep the exact specifics: names, titles, numbers, quantities, places and dates.",
+    "Record what each embedded image or photo shows and who made or shared it, and the words someone uses to describe a thing or a feeling " +
+      "('it felt like flying', 'the room looks so cosy'), quoted.",
+    "An update closes the fact it replaces, kept and marked no longer true: the answer is the newest value as of the date asked about.",
+    "Something that happened (a trip, a class, a party, a purchase) stays true after it ends: date it to when it happened and never " +
+      "give it an end date. Only an update that replaces a value closes the old fact.",
+    "Keep the note's date on every fact, so I can ask in which order things happened, how long ago, and what changed.",
+    "Record advice, tips and recommendations as their own facts, one per item, with who gave them and to whom (a mentor in a 1:1, " +
+      "a doctor, a book, a friend): 'Priya advised me to block mornings for deep work'.",
+    "For a meeting, call, talk, visit or event, record what was said, seen, learned or decided there, not only that it happened: " +
+      "'at the design review, the team chose the blue theme because users found it calmer'.",
+    "When a note names a place, also say the city, region and country it is in when the note or common knowledge makes that clear " +
+      "('a café in Shimokitazawa' is in Tokyo, Japan), so later questions about a country or region find it.",
+  ],
+  extract: { sources: {}, style: "statements", facts_per_episode: 120 },
+};
+
+// Frontmatter keys that say a note was saved from somewhere else rather than written by the owner.
+const SOURCE_KEYS = ["source", "url", "link", "source_url", "original"];
+const AUTHOR_KEYS = ["creator", "author", "by", "channel", "site"];
+const DATE_KEYS = ["date", "created", "posted", "published", "saved"];
+const pick = (fm, keys) => { for (const k of keys) if (fm && fm[k] != null && String(fm[k]).trim()) return String(fm[k]).replace(/^["']|["']$/g, "").trim(); return ""; };
+
+// Where the AmpUp Memory server comes from. The plugin never bundles it: you install it once, from its own repo.
+const REPO_URL = "https://github.com/A79-ai/ampup-memory";
+const INSTALL_CMD = "curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh | sh";
+class MissingServer extends Error {}
+
+const micros = (ms) => Math.round(ms) * 1000;
+const val = (h) => (typeof h.value === "string" ? h.value : JSON.stringify(h.value));
+// A fact that only reports what an AI assistant suggested in a saved chat (as opposed to what I did or said). Not what a
+// creator or author recommended: in saved posts, that is the point. Same patterns as AmpUp Memory's harness.
+const SUGGESTION = /\bassistant (suggested|recommended|listed|said|explained|advised|provided|offered|noted|mentioned|described|gave|outlined|proposed|shared|recommends|suggests|lists|says|explains)/i;
+const ASKS_SUGGESTION = /\byou (suggested|recommended|told|mentioned|gave|said|provided|listed|shared|created|wrote|made|came up)|remind me|our (previous|last|earlier) (conversation|chat)/i;
+// A long note is read in parts, so extraction can be exhaustive: each part is up to PART chars, cut where a new turn of a
+// chat ("Me:", "User:") or a heading starts, else at a paragraph; each carries the CONTEXT chars before it. A note up to
+// WHOLE chars is read whole (one part), as AmpUp Memory reads a chat session.
+const WHOLE = 12000, PART = 8000, CONTEXT = 1500;
+function splitNote(text) {
+  if (text.length <= WHOLE) return [{ context: "", part: text }];
+  const starts = /^(\*\*)?(me|user|you|i)(\*\*)?\s*:|^\*\*(me|user)\s*:\*\*|^#{1,3} /i, blocks = [];
+  for (const para of text.split(/\n\s*\n/)) {
+    if (!blocks.length || starts.test(para.trim())) blocks.push({ turn: true, text: para }); else blocks.push({ turn: false, text: para });
+  }
+  const parts = []; let cur = "";
+  for (const b of blocks) {
+    const cut = cur && ((b.turn && cur.length > PART / 2) || cur.length + b.text.length > PART);
+    if (cut) { parts.push(cur); cur = ""; }
+    cur += (cur ? "\n\n" : "") + b.text;
+  }
+  if (cur) parts.push(cur);
+  let done = 0;
+  return parts.map((part) => { const context = text.slice(Math.max(0, done - CONTEXT), done).replace(/^[^\n]*\n/, ""); done += part.length + 2; return { context, part }; });
+}
+const day = (us) => (us ? new Date(us / 1000).toISOString().slice(0, 10) : "?");
+function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); }
+
+module.exports = class AmpUpMemory extends Plugin {
+  async onload() {
+    const saved = (await this.loadData()) || {};
+    this.settings = Object.assign({}, DEFAULTS, saved.settings);
+    this.notes = saved.notes || {}; // path -> {hash, episode}
+    this.schemaSet = saved.schemaSet || false;
+    this.chats = saved.chats || {}; // id -> {title, file, folder, deep, updated, turns:[{q,a,model,facts,secs}]}
+    this.timers = {};
+    this.status = this.addStatusBarItem();
+    this.setStatus("starting");
+    this.addSettingTab(new SettingsTab(this.app, this));
+
+    this.addCommand({ id: "ask", name: "Ask memory", callback: () => new AskModal(this).open() });
+    this.addCommand({ id: "plan", name: "Plan from memory (deep: itineraries, summaries, comparisons)", callback: () => new AskModal(this, { deep: true }).open() });
+    this.addCommand({ id: "plan-folder", name: "Plan from memory using the current note's folder", callback: () => {
+      const f = this.app.workspace.getActiveFile(); new AskModal(this, { deep: true, folder: f?.parent?.path && f.parent.path !== "/" ? f.parent.path : "" }).open(); } });
+    this.addCommand({ id: "sync", name: "Sync vault to memory now", callback: () => this.syncAll(true) });
+    this.registerView(CHAT_VIEW, (leaf) => new ChatView(leaf, this));
+    this.addCommand({ id: "chat", name: "Open memory chat", callback: () => this.openChat() });
+    this.addCommand({ id: "chat-side", name: "Open memory chat in the sidebar", callback: () => this.openChat("side") });
+    this.addRibbonIcon("brain", "AmpUp Memory chat", () => this.openChat());
+    this.addCommand({ id: "setup", name: "Set up the memory server", callback: () => new SetupModal(this).open() });
+    this.addCommand({ id: "restart", name: "Restart the memory server", callback: () => this.restart() });
+
+    this.registerEvent(this.app.vault.on("modify", (f) => this.queue(f)));
+    this.registerEvent(this.app.vault.on("create", (f) => this.queue(f)));
+    this.registerEvent(this.app.vault.on("delete", (f) => this.drop(f.path)));
+    this.registerEvent(this.app.vault.on("rename", (f, old) => { this.drop(old); this.queue(f); }));
+
+    this.app.workspace.onLayoutReady(() => this.restart());
+  }
+
+  // Start (or restart) the server and send the vault. A missing server opens the setup steps instead of an error.
+  async restart() {
+    try {
+      if (this.child) await this.stopServer();
+      if (this.bridge) { this.bridge.close(); this.bridge = null; }
+      await this.ensureServer(); await this.syncAll(false); return true;
+    } catch (e) {
+      this.setStatus(e instanceof MissingServer ? "server not installed" : "offline");
+      if (e instanceof MissingServer) new SetupModal(this).open();
+      else { new Notice("AmpUp Memory: " + e.message, 10000); console.error(e); }
+      return false;
+    }
+  }
+
+  // The ampup-memory binary: the path in settings, else where its installer puts it, else on PATH.
+  findBinary() {
+    const s = this.settings, fs = require("fs"), path = require("path"), os = require("os");
+    const ok = (f) => { try { fs.accessSync(f, fs.constants.X_OK); return fs.statSync(f).isFile(); } catch { return false; } };
+    if (s.binaryPath) {
+      const f = s.binaryPath.replace(/^~/, os.homedir());
+      if (ok(f)) return f;
+      throw new MissingServer(`no ampup-memory binary at ${f}`);
+    }
+    const dirs = [path.join(os.homedir(), ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin", ...(process.env.PATH || "").split(path.delimiter)];
+    for (const d of dirs) { const f = path.join(d, "ampup-memory"); if (d && ok(f)) return f; }
+    throw new MissingServer("the AmpUp Memory server isn't installed");
+  }
+
+  onunload() {
+    Object.values(this.timers).forEach(clearTimeout);
+    if (this.bridge) { this.bridge.close(); this.bridge = null; }
+    if (this.child) { const c = this.child; this.child = null; c.kill("SIGTERM"); }
+  }
+
+  async save() { await this.saveData({ settings: this.settings, notes: this.notes, schemaSet: this.schemaSet, chats: this.chats }); }
+  setStatus(s) { this.status.setText(`AmpUp: ${Object.keys(this.notes).length} notes · ${s}`); }
+
+  // ---------- the server ----------
+  // The plugin owns a local AmpUp Memory server. New and changed notes are loaded while it is briefly stopped
+  // (the loader keeps each note's own date); the running server then extracts facts from them in the background.
+  async ready() {
+    try { return (await requestUrl({ url: this.settings.serverUrl + "/ready", throw: false })).status === 200; }
+    catch { return false; }
+  }
+
+  // The API key: the settings field, else the env file, else the environment Obsidian was started with.
+  apiKey() {
+    const s = this.settings, names = s.provider === "anthropic" ? ["ANTHROPIC_API_KEY", "LLM_API_KEY"] : ["OPENAI_API_KEY", "LLM_API_KEY"];
+    if (s.llmApiKey) return s.llmApiKey;
+    if (s.envFile) {
+      try {
+        const vars = {};
+        for (const line of require("fs").readFileSync(s.envFile.replace(/^~/, require("os").homedir()), "utf8").split("\n")) {
+          const m = line.match(/^\s*(?:export\s+)?([A-Z0-9_]+)\s*=\s*(.*?)\s*$/); if (m) vars[m[1]] = m[2].replace(/^["']|["']$/g, "");
+        }
+        for (const n of names) if (vars[n]) return vars[n];
+      } catch (e) { new Notice("AmpUp Memory: can't read the env file: " + e.message); }
+    }
+    for (const n of names) if (process.env[n]) return process.env[n];
+    return "";
+  }
+
+  prepare() {
+    const s = this.settings, path = require("path");
+    this.binary = this.findBinary();
+    if (s.provider === "claude-code") this.claudeBin(); // fail early, with a clear message, when Claude Code isn't there
+    if (!s.storeDir && typeof this.app.vault.adapter.getBasePath !== "function") throw new Error("set a memory folder in the plugin's settings");
+    this.store = (s.storeDir || "").replace(/^~/, require("os").homedir()) || path.join(this.app.vault.adapter.getBasePath(), ".ampup-memory");
+    const env = Object.assign({}, process.env);
+    // Never touch a team memory configured in the user's environment.
+    for (const k of Object.keys(env)) if (/^(AMPUP_MEMORY_|MEMSTORE_)/.test(k)) delete env[k];
+    Object.assign(env, {
+      AMPUP_MEMORY_AUTOSTART: "0", AMPUP_MEMORY_CLIENT_UPDATE: "off", AMPUP_MEMORY_TELEMETRY: "off",
+      AMPUP_MEMORY_EMBED: "local", AMPUP_MEMORY_COMPILE: "off", AMPUP_MEMORY_JUDGE: "off",
+      AMPUP_MEMORY_LLM_MODEL: s.extractModel || s.llmModel,
+      AMPUP_MEMORY_EXTRACT_PARALLEL: String(s.extractParallel), AMPUP_MEMORY_MODEL_TIMEOUT_SECS: "900",
+      // Advice: learned from rated questions. One person's vault, so learn early and often.
+      AMPUP_MEMORY_ADVICE_SECS: "120", AMPUP_MEMORY_ADVICE_MIN_NEW: "3", AMPUP_MEMORY_ADVICE_NOTE_MIN_NEW: "2",
+    });
+    const key = this.apiKey();
+    if (s.provider === "claude-code") {
+      // The server extracts through the plugin's local bridge, which runs each call with the signed-in claude CLI.
+      Object.assign(env, { AMPUP_MEMORY_LLM: "openai", AMPUP_MEMORY_LLM_URL: `http://127.0.0.1:${s.bridgePort}/v1`,
+        AMPUP_MEMORY_LLM_KEY: "claude-code", AMPUP_MEMORY_LLM_MODEL: s.claudeExtractModel || s.claudeModel });
+    } else if (s.provider === "anthropic") {
+      // The server calls Claude's Messages API itself (x-api-key, anthropic-version); no proxy needed.
+      Object.assign(env, { AMPUP_MEMORY_LLM: "anthropic", ANTHROPIC_API_KEY: key, AMPUP_MEMORY_LLM_KEY: key });
+      if (s.extractBaseUrl) env.AMPUP_MEMORY_LLM_URL = s.extractBaseUrl;
+    } else {
+      Object.assign(env, { AMPUP_MEMORY_LLM: "openai", AMPUP_MEMORY_LLM_URL: s.extractBaseUrl || s.llmBaseUrl, AMPUP_MEMORY_LLM_KEY: key });
+    }
+    this.env = env;
+  }
+
+  cli(args) {
+    const { execFile } = require("child_process");
+    return new Promise((res, rej) => execFile(this.binary, [...args, "--local", this.store], { env: this.env },
+      (e, out, err) => (e ? rej(new Error((err || e.message).trim().split("\n").pop())) : res(out))));
+  }
+
+  async startServer() {
+    const fs = require("fs"), path = require("path"), { spawn } = require("child_process");
+    fs.mkdirSync(this.store, { recursive: true });
+    const port = new URL(this.settings.serverUrl).port || "8094";
+    // A server that was just stopped can hold the port for a few seconds while it drains: when the new one exits
+    // at once, try again. A server that is still starting is waited for, never replaced: on a busy machine startup
+    // can take minutes, and a second one would leave the first running untracked.
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const log = fs.openSync(path.join(this.store, "server.log"), "a");
+      const child = spawn(this.binary, ["serve", "org", port, "--local", this.store], { env: this.env, stdio: ["ignore", log, log] });
+      fs.closeSync(log); // the child holds its own copy
+      this.child = child;
+      fs.writeFileSync(path.join(this.store, "server.pid"), String(child.pid));
+      child.on("exit", (c) => { if (this.child === child) { this.child = null; this.setStatus(`server stopped (${c})`); } });
+      const until = Date.now() + 10 * 60000;
+      while (this.child === child && Date.now() < until) { if (await this.ready()) return; await sleep(1000); }
+      if (this.child === child) { // still alive but never ready: stop it rather than leave it behind
+        this.child = null; child.kill("SIGKILL");
+        throw new Error("the memory server did not become ready in 10 minutes; see server.log in " + this.store);
+      }
+      await sleep(3000);
+    }
+    throw new Error("the memory server did not start; see server.log in " + this.store);
+  }
+
+  // A server this plugin started earlier (Obsidian reloaded it, or a quick off/on) is stopped and replaced.
+  async stopLeftover() {
+    const fs = require("fs"), path = require("path"), f = path.join(this.store, "server.pid");
+    let pid; try { pid = Number(fs.readFileSync(f, "utf8")); } catch { return; }
+    try { process.kill(pid, 0); } catch { return; }
+    this.setStatus("restarting server");
+    try { process.kill(pid, "SIGTERM"); } catch {}
+    for (let i = 0; i < 30; i++) { try { process.kill(pid, 0); } catch { break; } await sleep(500); }
+    for (let i = 0; i < 20 && (await this.ready()); i++) await sleep(500);
+  }
+
+  async stopServer() {
+    const c = this.child; if (!c) return;
+    this.child = null;
+    await new Promise((r) => { c.once("exit", r); c.kill("SIGTERM"); setTimeout(() => { c.kill("SIGKILL"); r(); }, 15000); });
+  }
+
+  async ensureServer() {
+    this.prepare();
+    if (this.settings.provider === "claude-code") await this.startBridge();
+    if (!this.settings.autoStart) {
+      // Use a server someone else runs; loading notes needs it stopped, so only asking works in this mode.
+      if (!(await this.ready())) throw new Error(`no memory server answers at ${this.settings.serverUrl} (automatic start is off)`);
+      this.external = true; this.setStatus("connected (external server)"); return;
+    }
+    await this.stopLeftover();
+    if (await this.ready()) throw new Error(`another server already answers at ${this.settings.serverUrl}; stop it or change the port`);
+    // Also when the memory folder changed or was deleted: its schema lives beside it.
+    // Again when the goal changed (a new plugin version): notes loaded after that are read with the new one.
+    const goal = `${SCHEMA.name}@${SCHEMA.version}`;
+    if (this.schemaSet !== goal || !require("fs").existsSync(require("path").join(this.store, "schema.json"))) {
+      // A new store is created by its first serve; the schema is committed while no server holds it.
+      this.setStatus("creating memory");
+      await this.startServer(); await this.stopServer();
+      const path = require("path"), f = path.join(this.store, "schema.json");
+      require("fs").writeFileSync(f, JSON.stringify(SCHEMA, null, 1));
+      await this.cli(["schema", "set", "org", f]);
+      this.schemaSet = goal; await this.save();
+    }
+    await this.startServer(); this.setStatus("connected");
+  }
+
+  async post(path, body) {
+    const r = await requestUrl({ url: this.settings.serverUrl + path, method: "POST", contentType: "application/json", body: JSON.stringify(body), throw: false });
+    if (r.status >= 300) throw new Error(`${path}: ${r.status} ${r.text.slice(0, 200)}`);
+    return r.json;
+  }
+
+  // ---------- notes -> episodes ----------
+  wanted(f) {
+    if (!(f instanceof TFile) || f.extension !== "md") return false;
+    // Answers saved from the memory are its own output, not sources: reading them back would echo old answers as facts.
+    const fm = this.app.metadataCache.getFileCache(f)?.frontmatter;
+    if (fm && fm.memory_question != null) return false;
+    const list = (v) => (v || "").split(",").map((x) => x.trim().replace(/^\/+|\/+$/g, "")).filter(Boolean);
+    const under = (d) => f.path === d || f.path.startsWith(d + "/");
+    const inc = list(this.settings.includeFolders);
+    if (inc.length && !inc.some(under)) return false;
+    return !list(this.settings.excludeFolders).some(under);
+  }
+
+  dateOf(f) {
+    const m = f.basename.match(/(\d{4}-\d{2}-\d{2})/);
+    if (m) return Date.parse(m[1] + "T12:00:00Z");
+    const fm = this.app.metadataCache.getFileCache(f)?.frontmatter;
+    const d = fm && Date.parse(pick(fm, DATE_KEYS));
+    return d || f.stat.ctime;
+  }
+
+  // How the note is introduced to the extractor: the owner's own writing, or something saved from a source.
+  framing(f, at) {
+    const fm = this.app.metadataCache.getFileCache(f)?.frontmatter;
+    const src = pick(fm, SOURCE_KEYS), by = pick(fm, AUTHOR_KEYS), d = new Date(at).toISOString().slice(0, 10);
+    if (!src && !by) return `Note "${f.path}" in my Obsidian vault, written by me, dated ${d}.`;
+    return `Note "${f.path}" in my Obsidian vault: content I saved${by ? ` from ${by}` : ""}${src ? ` (${src})` : ""}, dated ${d}. ` +
+      `It was written or said by them, not by me: its facts are about the places, things and topics it covers. ` +
+      `That I saved it is the only fact about me.`;
+  }
+
+  queue(f) {
+    if (!this.wanted(f)) return;
+    clearTimeout(this.timers[f.path]);
+    this.timers[f.path] = setTimeout(() => { delete this.timers[f.path]; this.syncFiles([f]).catch((e) => console.error(e)); }, 15000);
+  }
+
+  async syncAll(loud) {
+    const files = this.app.vault.getMarkdownFiles().filter((f) => this.wanted(f));
+    for (const p of Object.keys(this.notes)) if (!files.some((f) => f.path === p)) this.drop(p);
+    const n = await this.syncFiles(files);
+    if (loud) new Notice(`AmpUp Memory: ${n} notes sent, ${files.length - n} unchanged`);
+  }
+
+  // One sync at a time: each pauses the server for a second or two.
+  syncFiles(files) { this.lock = (this.lock || Promise.resolve()).then(() => this._sync(files)); return this.lock; }
+
+  async _sync(files) {
+    const crypto = require("crypto"), fs = require("fs"), path = require("path");
+    const batch = [];
+    for (const f of files) {
+      const text = await this.app.vault.cachedRead(f);
+      if (!text.trim() || this.notes[f.path]?.hash === hash(text)) continue;
+      const at = this.dateOf(f), h = hash(text), head = `# ${f.basename}\n${this.framing(f, at)}\n\n`, parts = splitNote(text);
+      batch.push({ path: f.path, h, eps: parts.map(({ context, part }, i) => ({
+        episode_id: crypto.createHash("sha256").update(f.path + "\n" + h + (i ? "\n" + i : "")).digest("hex"),
+        source: "doc:obsidian/" + f.path + (parts.length > 1 ? `#part${i + 1}` : ""), occurred_at: micros(at) + i, scope: "org",
+        acl: ["group:local"],
+        body: parts.length === 1 ? head + part : head + (context ? `Earlier in this note (context only, already recorded):\n${context}\n\n` : "") +
+          `New part (${i + 1} of ${parts.length}):\n${part}`,
+      })) });
+    }
+    if (!batch.length) { this.setStatus("up to date"); return 0; }
+    this.pendingEpisodes = batch.reduce((n, b) => n + b.eps.length, 0);
+    if (this.external) { this.setStatus(`${batch.length} notes waiting (external server)`); return 0; }
+    this.setStatus(`loading ${batch.length}`);
+    const dir = path.join(this.store, "inbox");
+    fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "episodes.jsonl"), batch.flatMap((b) => b.eps.map((e) => JSON.stringify(e))).join("\n") + "\n");
+    await this.stopServer();
+    try { await this.cli(["load", dir]); }
+    finally { await this.startServer(); }
+    batch.forEach((b) => (this.notes[b.path] = { hash: b.h, episode: b.eps[0].episode_id, episodes: b.eps.map((e) => e.episode_id) }));
+    await this.save();
+    this.setStatus("extracting in background");
+    return batch.length;
+  }
+
+  // A deleted note stops being linked; its facts stay until the memory is rebuilt (Settings → Rebuild).
+  drop(path) { if (this.notes[path]) { delete this.notes[path]; this.save(); } }
+
+  // ---------- asking ----------
+  // End a question's session with the user's rating (+1 helpful, -1 not), or none if they didn't rate it.
+  async endSession(id, question, answer, reward) {
+    if (!id) return;
+    try {
+      await this.post("/sessions/end", { session_id: id, task: question, transcript: `User: ${question}\nAssistant: ${answer.slice(0, 1500)}`,
+        outcome: reward == null ? "not rated" : reward > 0 ? "the answer helped" : "the answer was wrong or unhelpful", ...(reward == null ? {} : { reward }) });
+    } catch (e) { console.warn("AmpUp end session", e); }
+  }
+
+  // One call to the model, with retries for a busy provider and an optional fallback model.
+  async complete(prompt, opts) {
+    const p = this.settings.provider;
+    return p === "claude-code" ? this.completeClaudeCode(prompt, opts) : p === "anthropic" ? this.completeClaude(prompt, opts) : this.completeOpenAI(prompt, opts);
+  }
+
+  // ---------- signed-in Claude (claude CLI, headless) ----------
+  claudeBin() {
+    const s = this.settings, fs = require("fs"), path = require("path"), os = require("os");
+    if (s.claudePath) return s.claudePath.replace(/^~/, os.homedir());
+    // An app opened from the Dock doesn't get the shell's PATH, so also look where Claude Code's installers put it:
+    // the native installer, Homebrew, and npm under nvm, Volta or a custom npm prefix (newest Node first).
+    const home = os.homedir(), ls = (d) => { try { return fs.readdirSync(d); } catch { return []; } };
+    const nvm = ls(path.join(home, ".nvm/versions/node")).sort((a, b) => b.localeCompare(a, undefined, { numeric: true }))
+      .map((v) => path.join(home, ".nvm/versions/node", v, "bin"));
+    const dirs = (process.env.PATH || "").split(path.delimiter).filter((d) => d && !d.includes("cli-shims")).concat([
+      path.join(home, ".local/bin"), path.join(home, ".claude/local"), "/opt/homebrew/bin", "/usr/local/bin",
+      ...nvm, path.join(home, ".volta/bin"), path.join(home, ".npm-global/bin"), path.join(home, ".bun/bin")]);
+    for (const d of dirs) { const f = path.join(d, "claude"); try { fs.accessSync(f, fs.constants.X_OK); return f; } catch {} }
+    throw new Error("can't find Claude Code (the claude command). Install it from https://claude.com/claude-code and sign in, " +
+      "set its path under Settings → AmpUp Memory, or choose an API key provider there");
+  }
+
+  // One headless call: no tools, no MCP servers, no user settings or CLAUDE.md, no hooks (so nothing is logged
+  // to other memories), no saved session. Uses whatever login the claude CLI has.
+  runClaude(system, prompt, { model, effort, timeoutMs }) {
+    const { spawn } = require("child_process"), path = require("path"), os = require("os"), bin = this.claudeBin();
+    const args = ["-p", "--output-format", "json", "--model", model || this.settings.claudeModel, "--tools", "",
+      "--strict-mcp-config", "--setting-sources", "", "--settings", JSON.stringify({ disableAllHooks: true }), "--no-session-persistence",
+      "--system-prompt", system || "You are a careful text-processing function. Reply only with what is asked, in the format asked."];
+    if (effort) args.push("--effort", effort);
+    const env = Object.assign({}, process.env);
+    for (const k of Object.keys(env)) if (/^(ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|CLAUDECODE|CLAUDE_CODE_ENTRYPOINT)$/.test(k)) delete env[k];
+    env.PATH = [path.dirname(bin), "/opt/homebrew/bin", "/usr/local/bin", env.PATH || ""].join(":"); // the CLI may be a node script
+    env.AMPUP_MEMORY_HOOKS = "off"; // disableAllHooks doesn't reach the AmpUp plugin's hooks when managed settings enable it
+    return new Promise((res, rej) => {
+      const c = spawn(bin, args, { env, cwd: os.tmpdir(), stdio: ["pipe", "pipe", "pipe"] });
+      let out = "", err = ""; c.stdout.on("data", (d) => (out += d)); c.stderr.on("data", (d) => (err += d));
+      const timer = setTimeout(() => { c.kill("SIGTERM"); rej(new Error(`claude timed out after ${timeoutMs / 1000} s`)); }, timeoutMs);
+      c.on("error", (e) => { clearTimeout(timer); rej(e); });
+      c.on("close", (code) => {
+        clearTimeout(timer);
+        let j; try { j = JSON.parse(out); } catch { return rej(new Error(`claude exited ${code}: ${(err || out).trim().slice(-300)}`)); }
+        if (j.is_error) return rej(new Error("claude: " + String(j.result || j.subtype).slice(0, 300)));
+        const mu = j.modelUsage || {}, m = Object.keys(mu)[0];
+        res({ text: String(j.result || "").trim(), model: m || model, input: j.usage?.input_tokens, output: j.usage?.output_tokens });
+      });
+      c.stdin.end(prompt);
+    });
+  }
+
+  async completeClaudeCode(prompt, { timeoutMs, log, effort, model }) {
+    const t = Date.now();
+    log(`Asking your signed-in Claude (${model || this.settings.claudeModel}${effort ? ", effort " + effort : ""})…`);
+    // Claude Code shares the machine with the server's extraction calls, so allow it longer than an API call.
+    const r = await this.runClaude(null, prompt, { model, effort, timeoutMs: Math.max(timeoutMs, 300000) });
+    log(`${r.model} replied`);
+    return { text: r.text, model: r.model, secs: (Date.now() - t) / 1000, tokens: r.input, out: r.output };
+  }
+
+  // A local OpenAI-style /v1/chat/completions endpoint for the memory server's extraction calls.
+  async startBridge() {
+    if (this.bridge) return;
+    const http = require("http"), port = Number(this.settings.bridgePort);
+    const server = http.createServer((req, res) => {
+      const send = (code, obj) => { const b = JSON.stringify(obj); res.writeHead(code, { "content-type": "application/json", "content-length": Buffer.byteLength(b) }); res.end(b); };
+      if (req.method === "GET" && /\/models$/.test(req.url)) return send(200, { data: [{ id: this.settings.claudeExtractModel || this.settings.claudeModel }] });
+      if (req.method !== "POST" || !/chat\/completions$/.test(req.url)) return send(404, { error: { message: "not found" } });
+      let body = ""; req.on("data", (d) => (body += d));
+      req.on("end", async () => {
+        try {
+          const b = JSON.parse(body), msgs = b.messages || [];
+          const flat = (c) => (typeof c === "string" ? c : (c || []).map((x) => x.text || "").join(""));
+          const system = msgs.filter((m) => m.role === "system").map((m) => flat(m.content)).join("\n\n");
+          const convo = msgs.filter((m) => m.role !== "system");
+          let prompt = convo.length === 1 ? flat(convo[0].content) : convo.map((m) => `${m.role === "assistant" ? "Assistant" : "User"}: ${flat(m.content)}`).join("\n\n");
+          if (b.response_format && b.response_format.type !== "text")
+            prompt += "\n\nReply with JSON only" + (b.response_format.json_schema ? " matching this schema: " + JSON.stringify(b.response_format.json_schema.schema || b.response_format.json_schema) : "") + ". No prose, no code fences.";
+          const r = await this.runClaude(system || null, prompt, { model: this.settings.claudeExtractModel || this.settings.claudeModel, timeoutMs: 600000 });
+          let text = r.text; const fence = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/); if (fence) text = fence[1];
+          send(200, { id: "cc-" + Date.now(), object: "chat.completion", created: Math.floor(Date.now() / 1000), model: r.model,
+            choices: [{ index: 0, message: { role: "assistant", content: text }, finish_reason: "stop" }],
+            usage: { prompt_tokens: r.input || 0, completion_tokens: r.output || 0, total_tokens: (r.input || 0) + (r.output || 0) } });
+        } catch (e) { console.error("AmpUp bridge", e); send(502, { error: { message: String(e.message || e) } }); }
+      });
+    });
+    await new Promise((ok, bad) => { server.once("error", bad); server.listen(port, "127.0.0.1", ok); });
+    this.bridge = server;
+  }
+
+  // Claude through the native Messages API. Plain HTTP because the plugin is one unbundled file (no npm SDK);
+  // adaptive thinking is on by default on claude-opus-5-5, so depth is set with effort.
+  async completeClaude(prompt, { maxTokens, timeoutMs, log, effort }) {
+    const s = this.settings, t = Date.now(), base = (s.llmBaseUrl || "https://api.anthropic.com/v1").replace(/\/$/, "");
+    const key = this.apiKey(); if (!key) throw new Error("no Anthropic API key: set the env file or the key in the plugin's settings");
+    const call = (model) => Promise.race([requestUrl({
+      url: base + "/messages", method: "POST", contentType: "application/json", throw: false,
+      headers: { "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-beta": "server-side-fallback-2026-07-01" },
+      body: JSON.stringify({ model, max_tokens: maxTokens, messages: [{ role: "user", content: prompt }],
+        output_config: { effort: effort || s.effort }, fallbacks: "default" }),
+    }), sleep(timeoutMs).then(() => ({ status: 504, text: `timed out after ${timeoutMs / 1000} s` }))]);
+    const busy = (r) => r.status === 429 || r.status === 529 || r.status === 503 || r.status === 504;
+    let model = s.llmModel || "claude-opus-5-5", r;
+    for (let attempt = 0; ; attempt++) {
+      log(`Asking ${model}${attempt ? ` (try ${attempt + 1})` : ""}…`);
+      r = await call(model);
+      log(`${model} replied: ${r.status}${r.status >= 300 ? " " + String(r.text).slice(0, 80) : ""}`);
+      if (!busy(r) || Date.now() - t > 180000) break;
+      if (s.fallbackModel && model !== s.fallbackModel && attempt >= 2) model = s.fallbackModel;
+      await sleep(Math.min(2000 + attempt * 1000, 8000));
+    }
+    if (r.status >= 300) throw new Error(`model: ${r.status} ${String(r.text).slice(0, 300)}`);
+    const j = r.json;
+    if (j.stop_reason === "refusal") throw new Error("Claude declined this request" + (j.stop_details?.category ? ` (${j.stop_details.category})` : ""));
+    const text = (j.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim();
+    if (j.stop_reason === "max_tokens") log("Answer hit the token limit; raise Max answer tokens for a complete one");
+    return { text, model: j.model || model, secs: (Date.now() - t) / 1000, tokens: j.usage?.input_tokens, out: j.usage?.output_tokens };
+  }
+
+  async completeOpenAI(prompt, { maxTokens, timeoutMs, log }) {
+    const s = this.settings;
+    let extra = {}; try { extra = JSON.parse(s.llmExtraBody || "{}"); } catch { new Notice("AmpUp Memory: extra body isn't valid JSON"); }
+    const t = Date.now();
+    const call = (model) => Promise.race([requestUrl({
+      url: s.llmBaseUrl.replace(/\/$/, "") + "/chat/completions", method: "POST", contentType: "application/json", throw: false,
+      headers: { Authorization: "Bearer " + this.apiKey() },
+      body: JSON.stringify(Object.assign({ model, messages: [{ role: "user", content: prompt }], max_tokens: maxTokens, temperature: 0 }, extra)),
+    }), sleep(timeoutMs).then(() => ({ status: 504, text: `timed out after ${timeoutMs / 1000} s` }))]);
+    const busy = (r) => r.status === 429 || r.status === 503 || r.status === 504;
+    let model = s.llmModel, r;
+    // A busy or rate-limited provider (429, 503): try a few times, then the fallback model, then keep waiting for up to 3 minutes.
+    for (let attempt = 0; ; attempt++) {
+      log(`Asking ${model}${attempt ? ` (try ${attempt + 1})` : ""}…`);
+      r = await call(model);
+      log(`${model} replied: ${r.status}${r.status >= 300 ? " " + String(r.text).slice(0, 80) : ""}`);
+      if (!busy(r) || Date.now() - t > 180000) break;
+      if (s.fallbackModel && model !== s.fallbackModel && (attempt >= 2 || r.status === 504 || /quota/i.test(r.text))) model = s.fallbackModel;
+      log(`Provider busy; waiting before trying again with ${model}`);
+      await sleep(Math.min(2000 + attempt * 1000, 8000));
+    }
+    if (r.status >= 300) throw new Error(`model: ${r.status} ${String(r.text).slice(0, 300)}`);
+    let text = r.json.choices[0].message.content || "";
+    text = text.replace(/<(think|thought)>[\s\S]*?<\/\1>/g, "").trim();
+    if (text.includes("</think>")) text = text.split("</think>").pop().trim();
+    return { text, model, secs: (Date.now() - t) / 1000, tokens: r.json.usage?.prompt_tokens, out: r.json.usage?.completion_tokens };
+  }
+
+  // A question rarely uses the words a note used ("airlines I flew with" vs "my red-eye on JetBlue"), and search
+  // returns only what is close to the query, so the cheap model writes a few searches in the words a note would use.
+  async expandQueries(question, log) {
+    const n = Number(this.settings.extraQueries) || 0;
+    if (n <= 0) return [];
+    try {
+      const { text } = await this.complete(
+        `My notes and chats are kept in a memory that is searched by meaning. Write up to ${n} short searches that together find ` +
+        `every note needed to answer the question below, phrased the way I would have mentioned each thing in passing ` +
+        `(for "how many pets do I have": "my dog", "adopted a cat", "my fish tank"). Cover each kind of item, event or ` +
+        `place the answer may involve. Return only a JSON array of strings.\n\nQuestion: ${question}`,
+        { maxTokens: 400, timeoutMs: 60000, log, effort: "low", model: this.settings.claudeExtractModel || undefined });
+      const arr = JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1));
+      return arr.filter((q) => typeof q === "string" && q.trim()).slice(0, n);
+    } catch (e) { log("Couldn't write extra searches (" + e.message + ")"); return []; }
+  }
+
+  // Deep mode: the model splits a broad question into a few searches (by area, by theme), so a plan draws on many notes.
+  async subQueries(question, log) {
+    const n = this.settings.deepQueries;
+    try {
+      const { text } = await this.complete(
+        `Split this request into at most ${n} short search queries for a memory of my notes, so that together they find everything needed ` +
+        `(by place, by theme, by constraint). Return only a JSON array of strings.\n\nRequest: ${question}`,
+        { maxTokens: 2000, timeoutMs: 60000, log, effort: "low" });
+      const arr = JSON.parse(text.slice(text.indexOf("["), text.lastIndexOf("]") + 1));
+      return [question, ...arr.filter((q) => typeof q === "string" && q.trim()).slice(0, n)];
+    } catch (e) { log("Couldn't split the question (" + e.message + "); searching it as one"); return [question]; }
+  }
+
+  // opts: { deep: bool, folder: "Japan Trip" } — folder keeps only facts from notes under it.
+  async openChat(where = "tab") {
+    let leaf = this.app.workspace.getLeavesOfType(CHAT_VIEW)[0];
+    if (!leaf) { leaf = where === "side" ? this.app.workspace.getRightLeaf(false) : this.app.workspace.getLeaf("tab"); await leaf.setViewState({ type: CHAT_VIEW, active: true }); }
+    this.app.workspace.revealLeaf(leaf);
+  }
+
+  // Writes the chat as a note (excluded from memory by memory_question) and keeps it in plugin data for the history list.
+  async saveChat(id) {
+    const c = this.chats[id]; if (!c) return;
+    c.updated = Date.now();
+    const dir = normalizePath(this.settings.chatFolder || "Chats");
+    if (!this.app.vault.getAbstractFileByPath(dir)) await this.app.vault.createFolder(dir).catch(() => {});
+    if (!c.file) {
+      const name = c.title.replace(/[\\/:*?"<>|#^\[\]]/g, "").slice(0, 60).trim() || "Chat";
+      let p = normalizePath(`${dir}/${new Date(Number(id)).toISOString().slice(0, 10)} ${name}.md`), i = 2;
+      while (this.app.vault.getAbstractFileByPath(p)) p = p.replace(/( \d+)?\.md$/, ` ${i++}.md`);
+      c.file = p;
+    }
+    const md = `---\nmemory_question: "${c.title.replace(/"/g, "'")}"\nchat: true\nfolder: "${c.folder || ""}"\nupdated: ${new Date(c.updated).toISOString()}\n---\n` +
+      c.turns.map((t) => `## 🧑 ${t.q}\n\n${t.a}\n`).join("\n");
+    const ex = this.app.vault.getAbstractFileByPath(c.file);
+    if (ex instanceof TFile) await this.app.vault.modify(ex, md); else await this.app.vault.create(c.file, md);
+    await this.save();
+  }
+
+  // Creates (or overwrites) a vault note from an answer; memory_question keeps it out of the memory.
+  async createNote(path, t) {
+    path = normalizePath(path.endsWith(".md") ? path : path + ".md");
+    const dir = path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "";
+    if (dir && !this.app.vault.getAbstractFileByPath(dir)) await this.app.vault.createFolder(dir).catch(() => {});
+    const md = `---\nmemory_question: "${t.q.replace(/"/g, "'")}"\ngenerated: ${new Date().toISOString()}\nmodel: ${t.model || ""}\n---\n${t.a}\n`;
+    const ex = this.app.vault.getAbstractFileByPath(path);
+    if (ex instanceof TFile) { await this.app.vault.modify(ex, md); return ex; }
+    return await this.app.vault.create(path, md);
+  }
+
+  async ask(question, onLog, opts = {}) {
+    const s = this.settings, t0 = Date.now(), deep = !!opts.deep;
+    const folder = (opts.folder || "").trim().replace(/^\/+|\/+$/g, "");
+    const log = (m) => { if (onLog) onLog(`[${((Date.now() - t0) / 1000).toFixed(1)}s] ${m}`); };
+    // Each question is a session: the memory serves advice learned from earlier rated questions, and learns from this one's rating.
+    let session = null, advice = "";
+    log("Opening an advice session with the memory server…");
+    try {
+      session = await this.post("/sessions", { context: question, harness: "obsidian" });
+      advice = [session.advice, session.own_situation && session.own_advice].filter(Boolean).join("\n");
+      log(advice ? `Advice found: ${advice.split("\n").length} item(s) from earlier rated questions` : "No advice yet for this kind of question");
+    } catch (e) { console.warn("AmpUp session", e); log("Advice session failed: " + e.message); }
+
+    const history = (opts.history || []).slice(-6);
+    const convo = history.map((t) => `Me: ${t.q}\nYou: ${t.a.length > 4000 ? t.a.slice(0, 4000) + " …" : t.a}`).join("\n\n");
+    const searchQ = history.length ? `${question} (follow-up to: ${history.map((t) => t.q).join(" / ")})` : question;
+    const queries = deep ? await this.subQueries(folder ? `${searchQ} (about my notes in ${folder})` : searchQ, log)
+      : history.length ? [question, `${history[history.length - 1].q} ${question}`] : [question, ...await this.expandQueries(question, log)];
+    const k = deep ? s.deepFacts : s.topFacts;
+    log(`Searching memory: ${queries.length} quer${queries.length > 1 ? "ies" : "y"}, top ${k} facts each${folder ? `, only notes in ${folder}/` : ""}…`);
+    // opts.today ("2023-05-30" or a full date): answer as of that day instead of now (a question about the past, or an eval).
+    const today = opts.today ? new Date(String(opts.today).replace(/^(\d{4})\/(\d{2})\/(\d{2}).*$/, "$1-$2-$3")) : new Date();
+    const now = isNaN(today) ? Date.now() : today.getTime() + 86399000;
+    const res = await this.post("/search", { data: queries.map((q, i) => [i, q, k, micros(now), 1200]) });
+    const byEpisode = Object.fromEntries(Object.entries(this.notes).flatMap(([p, n]) => (n.episodes || [n.episode]).map((e) => [e, p])));
+    const noteOf = (h) => byEpisode[(h.source_episodes || [])[0]];
+    const inFolder = (h) => !folder || (noteOf(h) || "").startsWith(folder + "/");
+    // Each search hit carries the facts that corroborate or neighbour it under `facts`; each is a memory of its own,
+    // in the order search ranked them. Facts that only report what someone (often an AI assistant) suggested are ranked
+    // lower unless the question asks about a suggestion, so ideas I was given don't crowd out what I actually did and said.
+    const asksSuggestion = ASKS_SUGGESTION.test(question);
+    // Every hit search ranked comes first, in its order; the facts nested under them follow, up to as many again. (Cutting
+    // the flattened list at k would serve only the first ~50 hits, as each carries 3-4 nested facts.)
+    const demote = (list) => asksSuggestion ? list
+      : list.map((h, r) => [h, r * (SUGGESTION.test(val(h)) ? 3 : 1)]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+    const seenFact = new Set(), hits = [], cap = 2 * k;
+    const add = (h) => {
+      const key = h.fact_id || h.id || `${h.entity || h.subject}|${h.predicate}|${JSON.stringify(h.value)}`;
+      if (hits.length < cap && !seenFact.has(key) && inFolder(h)) { seenFact.add(key); hits.push(h); }
+    };
+    // With several searches, take their hits in turn (1st of each, then 2nd of each…), so each search gets its share.
+    const rows = (res.data || []).map((row) => demote(row[1] || []));
+    const tops = [];
+    for (let r = 0; tops.length < k && rows.some((row) => r < row.length); r++) for (const row of rows) if (r < row.length) tops.push(row[r]);
+    tops.slice(0, k).forEach(add);
+    demote(tops.slice(0, k).flatMap((t) => t.facts || [])).forEach(add);
+    log(`Found ${hits.length} distinct facts` + (hits[0] ? `; best match: "${String(hits[0].value).slice(0, 70)}"` : ""));
+    // The fact as stored: what it is about, the relation, its value, the line it was read from, and its note.
+    const about = (h) => { const e = String(h.entity || h.subject || "").replace(/^me:me$/, "me").replace(/^[a-z_]+:/, ""); return e ? e + " — " : ""; };
+    // The line the fact was read from is shown only when it adds something: most quotes just repeat the fact.
+    const repeats = (h) => { const w = String(h.quote).toLowerCase().match(/[\p{L}\p{N}']{4,}/gu) || [], have = (val(h) + " " + h.predicate).toLowerCase();
+      return w.length > 0 && w.filter((x) => have.includes(x)).length / w.length >= 0.7; };
+    const facts = hits.map((h) => `- [${day(h.valid_from)}${h.valid_to ? " to " + day(h.valid_to) : ""}] ${about(h)}${h.predicate}: ${val(h)}` +
+      `${h.quote && !repeats(h) ? ` (said: "${String(h.quote).slice(0, 300)}")` : ""}${noteOf(h) ? ` (from [[${noteOf(h).replace(/\.md$/, "")}]])` : ""}`);
+    const seen = new Set(), excerpts = [], maxEx = deep ? s.deepExcerpts : 3;
+    for (const h of hits) {
+      const ep = (h.source_episodes || [])[0];
+      if (h.source_snippet && !seen.has(ep) && excerpts.length < maxEx) { seen.add(ep); excerpts.push(`### From ${noteOf(h) || "a note"} (${day(h.valid_from)}):\n${h.source_snippet}`); }
+    }
+    // Asked about an earlier conversation ("remind me what you suggested"), the note itself is the best source: details
+    // such as a list, a recipe or the notes of a song are often not all kept as facts. Add the note the top hits come from.
+    // The notes the best hits come from (a hit near the top counts more), up to 3 of them and about 30,000 characters.
+    let fullNote = "";
+    if (asksSuggestion && !deep) {
+      const score = {};
+      hits.slice(0, 60).forEach((h, r) => { const p = noteOf(h); if (p) score[p] = (score[p] || 0) + 1 / (1 + r); });
+      const parts = [];
+      let room = 30000;
+      for (const [p] of Object.entries(score).sort((a, b) => b[1] - a[1]).slice(0, 3)) {
+        const f = this.app.vault.getMarkdownFiles().find((x) => x.path === p);
+        if (!f || room <= 0) continue;
+        const t = await this.app.vault.cachedRead(f);
+        parts.push(`### The note ${p} in full:\n${t.length > room ? t.slice(0, room) + " …" : t}`);
+        room -= t.length;
+      }
+      fullNote = parts.join("\n\n");
+      if (parts.length) log(`Added ${parts.length} whole note(s) for a question about an earlier conversation`);
+    }
+    const how = deep
+      ? "Build a complete, well-organised answer from them: group by place, day or theme as the request needs, include practical details " +
+        "(costs, hours, booking, how to get there, best time) where the memory has them, and cite the note links like [[note]] for each item. " +
+        "Use only what the memory holds; say what is missing rather than inventing it, and keep what I wrote myself (dates, budget, preferences) as constraints."
+      : "Answer my question from them. Prefer the newest fact when facts disagree. Cite the note links like [[note]] for what you use. " +
+        "For a count, a total, an order or the time between events, first find every fact that bears on it (they are often spread over " +
+        "several notes, and the same item can appear twice), then work it out from their dates and amounts. A date known only to the " +
+        "month, or worked out from words like 'last month' or 'last week', is approximate: include it when it could fall in the period I " +
+        "ask about, and say which ones are uncertain. When I ask for tips, suggestions or ideas, build them on what I already do, have, like, am learning or said I want, and name those; " +
+        "never suggest getting or starting something my notes say I already have or do: help me use it better instead; " +
+        "leave out notes that don't bear on it; what I said about my own work or field counts most, and you may name specific " +
+        "papers, places or products you know that fit it. If the notes hold something close to what I ask but worded a " +
+        "little differently, open with it as the answer (\"the Tuesday sync, if you mean the team meeting\") and only then say how it differs. Give the answer first, then the working. " +
+        "When no note states the answer outright but the facts point to one (she loves Lisbon, and booked \"a trip to my favourite city\"), " +
+        "give that as the answer, say it is likely and which facts point to it; name a thing the notes describe but don't name when you know it. " +
+        "An image's caption, alt text or description says what it shows. Work a start date out of a duration (\"I've been running for three months\", " +
+        "written in June, means it started around March). When I ask which or what all, list every item any fact supports, including passing " +
+        "mentions; keep track of whose each fact is: in a note with several people, what one says or does isn't true of the others. " +
+        "A value my notes state outright (a count, a price, a date) is the answer; give a planned or likely change to it only as a caveat " +
+        "after it, never in its place. When I ask how often, list each dated occurrence and give the usual gap between them. When I ask what " +
+        "two people, projects or notes have in common, set what each one's facts say side by side and name what appears in both. " + "Say the memory doesn't hold the answer only when nothing in it points to one.";
+    const prompt = `Below are facts and excerpts remembered from my Obsidian notes${folder ? ` in ${folder}/` : ""}. ` +
+      "Notes I saved from other people (reels, articles, clips) describe places and topics; they are not things I did. " + how + "\n\n" +
+      (advice ? "Advice learned from my earlier questions (follow it unless the facts contradict it):\n" + advice + "\n\n" : "") +
+      "Memory:\n\nFacts:\n" + (facts.join("\n") || "(none)") +
+      "\n\nExcerpts:\n\n" + excerpts.join("\n\n") + (fullNote ? "\n\n" + fullNote : "") +
+      (convo ? "\n\nOur conversation so far (my new question may refer to it; when I ask for a change, give the full updated answer):\n\n" + convo : "") + `\n\nToday: ${(isNaN(today) ? new Date() : today).toISOString().slice(0, 10)}\nQuestion: ${question}\nAnswer:`;
+    log(`Built the prompt: ${facts.length} facts, ${excerpts.length} note excerpts, ~${Math.round(prompt.length / 4)} tokens`);
+    const r = await this.complete(prompt, { maxTokens: deep ? s.deepMaxTokens : s.llmMaxTokens, timeoutMs: (deep ? s.deepTimeoutSecs : 60) * 1000, log, effort: deep ? s.deepEffort : s.effort });
+    log(`Answer ready: ${r.out ?? "?"} tokens written`);
+    return { answer: r.text, hits, facts, model: r.model, advice, queries, sessionId: session?.session_id, secs: (Date.now() - t0) / 1000, tokens: r.tokens };
+  }
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+class AskModal extends Modal {
+  constructor(plugin, opts = {}) { super(plugin.app); this.plugin = plugin; this.opts = opts; }
+  onOpen() {
+    const { contentEl } = this;
+    this.titleEl.setText("Ask AmpUp Memory");
+    contentEl.addClass("ampup-ask");
+    const input = contentEl.createEl("textarea", { cls: "ampup-ask-input", attr: { rows: 3, placeholder: this.opts.deep ? "Plan a 7-day Japan itinerary from my saved reels" : "When does my lease end?" } });
+    const opts = contentEl.createDiv("ampup-ask-opts");
+    const folderIn = opts.createEl("input", { type: "text", cls: "ampup-ask-folder", attr: { placeholder: "Only notes in folder (optional)" } });
+    folderIn.value = this.opts.folder || "";
+    const deepLbl = opts.createEl("label"); const deepIn = deepLbl.createEl("input", { type: "checkbox" }); deepLbl.appendText(" Deep (plans, many notes)");
+    deepIn.checked = !!this.opts.deep;
+    const btn = contentEl.createEl("button", { text: "Ask", cls: "mod-cta" });
+    const out = contentEl.createDiv("ampup-ask-out");
+    const go = async () => {
+      const q = input.value.trim(); if (!q) return;
+      btn.disabled = true; out.empty();
+      const run = out.createEl("details", { cls: "ampup-log" }); run.open = true;
+      const sum = run.createEl("summary", { text: "Working…" });
+      const term = run.createEl("pre", { cls: "ampup-log-pre" });
+      const onLog = (line) => { term.appendText(line + "\n"); term.scrollTop = term.scrollHeight; sum.setText("Working… " + line.replace(/^\[[^\]]*\] /, "")); };
+      const body = out.createDiv();
+      try {
+        if (this.pending) { this.plugin.endSession(...this.pending, null); this.pending = null; }
+        const { answer, facts, secs, tokens, model, advice, sessionId } = await this.plugin.ask(q, onLog, { deep: deepIn.checked, folder: folderIn.value });
+        run.open = false; sum.setText(`Process log · done in ${secs.toFixed(1)} s`);
+        { const out = body;
+        await MarkdownRenderer.render(this.app, answer, out, "", this.plugin);
+        const d = out.createEl("details"); d.createEl("summary", { text: `${model} · ${facts.length} facts used · ${tokens ?? "?"} prompt tokens · ${secs.toFixed(1)} s` });
+        await MarkdownRenderer.render(this.app, facts.join("\n") || "No facts yet. Extraction may still be running.", d, "", this.plugin);
+        if (advice) { const ad = out.createEl("details"); ad.createEl("summary", { text: "Advice the memory applied" }); ad.createEl("p", { text: advice }); }
+        const saveBtn = out.createEl("button", { text: "Save as note", cls: "ampup-gap" });
+        saveBtn.onclick = async () => {
+          const dir = folderIn.value.trim().replace(/^\/+|\/+$/g, "");
+          const name = q.replace(/[\\/:*?"<>|#^\[\]]/g, "").slice(0, 60).trim() || "Memory answer";
+          const p = normalizePath(`${dir ? dir + "/" : ""}${name} (${new Date().toISOString().slice(0, 10)}).md`);
+          const md = `---\nmemory_question: "${q.replace(/"/g, "'")}"\ngenerated: ${new Date().toISOString()}\nmodel: ${model}\n---\n${answer}\n`;
+          const ex = this.app.vault.getAbstractFileByPath(p);
+          const f = ex instanceof TFile ? (await this.app.vault.modify(ex, md), ex) : await this.app.vault.create(p, md);
+          saveBtn.setText("Saved"); saveBtn.disabled = true; this.app.workspace.getLeaf(true).openFile(f); this.close();
+        };
+        if (sessionId) {
+          this.pending = [sessionId, q, answer];
+          const row = out.createDiv("ampup-gap");
+          row.createSpan({ text: "Was this helpful? " });
+          const rate = (r) => async () => { this.pending = null; row.empty(); row.createSpan({ text: r > 0 ? "Thanks, noted 👍" : "Thanks, noted. It will learn from this 👎" }); await this.plugin.endSession(sessionId, q, answer, r); };
+          row.createEl("button", { text: "👍" }).onclick = rate(1);
+          row.createEl("button", { text: "👎" }).onclick = rate(-1);
+        }
+        }
+        out.querySelectorAll("a.internal-link").forEach((a) => a.addEventListener("click", (e) => {
+          e.preventDefault(); this.app.workspace.openLinkText(a.getAttr("data-href"), "", false); this.close();
+        }));
+      } catch (e) { onLog("Error: " + e.message); sum.setText("Process log · failed"); body.createEl("p", { text: "Error: " + e.message }); }
+      btn.disabled = false;
+    };
+    btn.onclick = go;
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(); } });
+    setTimeout(() => input.focus(), 0);
+  }
+  onClose() { if (this.pending) { this.plugin.endSession(...this.pending, null); this.pending = null; } this.contentEl.empty(); }
+}
+
+class ChatView extends ItemView {
+  constructor(leaf, plugin) { super(leaf); this.plugin = plugin; this.chatId = null; this.busy = false; }
+  getViewType() { return CHAT_VIEW; }
+  getDisplayText() { return "Memory chat"; }
+  getIcon() { return "brain"; }
+  async onOpen() { this.render(); }
+  async onClose() { if (this.pending) { this.plugin.endSession(...this.pending, null); this.pending = null; } }
+  get chat() { return this.chatId ? this.plugin.chats[this.chatId] : null; }
+
+  render() {
+    const root = this.contentEl; root.empty(); root.addClass("amc");
+    const side = root.createDiv("amc-side");
+    const newBtn = side.createEl("button", { cls: "amc-new", text: "+  New chat" });
+    newBtn.onclick = () => { this.chatId = null; this.render(); };
+    const list = side.createDiv("amc-list");
+    const chats = Object.entries(this.plugin.chats).sort((a, b) => (b[1].updated || 0) - (a[1].updated || 0));
+    if (!chats.length) list.createDiv({ cls: "amc-muted", text: "No chats yet" });
+    for (const [id, c] of chats) {
+      const it = list.createDiv({ cls: "amc-item" + (id === this.chatId ? " is-active" : "") });
+      it.createDiv({ cls: "amc-item-title", text: c.title });
+      it.createDiv({ cls: "amc-item-date", text: `${new Date(c.updated || Number(id)).toLocaleDateString()} · ${c.turns.length} msg` });
+      it.onclick = () => { this.chatId = id; this.render(); };
+      const del = it.createEl("span", { cls: "amc-item-del", text: "×", attr: { "aria-label": "Remove from history (note stays)" } });
+      del.onclick = async (e) => { e.stopPropagation(); delete this.plugin.chats[id]; if (this.chatId === id) this.chatId = null; await this.plugin.save(); this.render(); };
+    }
+
+    const main = root.createDiv("amc-main");
+    const top = main.createDiv("amc-top");
+    top.createDiv({ cls: "amc-top-title", text: this.chat?.title || "New chat" });
+    if (this.chat?.file) {
+      const o = top.createEl("button", { cls: "amc-ghost", text: "Open as note" });
+      o.onclick = () => { const f = this.app.vault.getAbstractFileByPath(this.chat.file); if (f instanceof TFile) this.app.workspace.getLeaf("tab").openFile(f); };
+    }
+    this.scroller = main.createDiv("amc-scroll");
+    this.msgs = this.scroller.createDiv("amc-msgs");
+    if (this.chat) for (const t of this.chat.turns) { this.userMsg(t.q); this.answerMsg(t, this.msgs.createDiv("amc-bot")); }
+    else this.empty();
+
+    const comp = main.createDiv("amc-comp");
+    const box = comp.createDiv("amc-box");
+    this.input = box.createEl("textarea", { attr: { rows: 1, placeholder: "Ask your notes… (Enter to send, Shift+Enter for a new line)" } });
+    const grow = () => { this.input.style.height = "auto"; this.input.style.height = Math.min(this.input.scrollHeight, 220) + "px"; };
+    this.input.addEventListener("input", grow);
+    this.input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); this.send(); } });
+    const bar = box.createDiv("amc-bar");
+    const fw = bar.createDiv("amc-chip"); fw.createSpan({ text: "📁" });
+    this.folderIn = fw.createEl("input", { type: "text", attr: { placeholder: "all notes" } });
+    this.folderIn.value = this.chat?.folder ?? (this.plugin.settings.includeFolders || "").split(",")[0].trim();
+    const dl = bar.createEl("label", { cls: "amc-chip" }); this.deepIn = dl.createEl("input", { type: "checkbox" }); dl.appendText("Deep · plans");
+    this.deepIn.checked = this.chat?.deep ?? false;
+    bar.createDiv({ cls: "amc-spacer" });
+    this.sendBtn = bar.createEl("button", { cls: "mod-cta amc-send", text: "Send ↑" });
+    this.sendBtn.onclick = () => this.send();
+    this.toBottom(); setTimeout(() => this.input.focus(), 0);
+  }
+
+  empty() {
+    const e = this.msgs.createDiv("amc-empty");
+    e.createEl("h2", { text: "Ask your second brain" });
+    e.createDiv({ cls: "amc-muted", text: "Answers come only from your notes, with links to the notes they came from. Follow-ups keep the context." });
+    const g = e.createDiv("amc-sugg");
+    for (const [s, deep] of [["Plan my 12-day Japan trip from my saved reels, day by day", true], ["What are the best cheap eats in Tokyo from my reels?", false],
+      ["Which places need booking in advance?", false], ["What's missing from my notes for this trip?", true]]) {
+      const b = g.createEl("button", { cls: "amc-sugg-btn", text: s });
+      b.onclick = () => { this.input.value = s; this.deepIn.checked = deep; this.send(); };
+    }
+  }
+
+  userMsg(q) { this.msgs.createDiv("amc-user-row").createDiv({ cls: "amc-user", text: q }); }
+
+  async answerMsg(t, box) {
+    const md = box.createDiv("amc-md");
+    await MarkdownRenderer.render(this.app, t.a, md, this.chat?.file || "", this);
+    md.querySelectorAll("a.internal-link").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); this.app.workspace.openLinkText(a.getAttr("data-href"), "", "tab"); }));
+    const acts = box.createDiv("amc-acts");
+    acts.createSpan({ cls: "amc-meta", text: [t.model, t.facts != null && `${t.facts} facts`, t.secs && `${Math.round(t.secs)} s`].filter(Boolean).join(" · ") });
+    acts.createDiv({ cls: "amc-spacer" });
+    const cp = acts.createEl("button", { cls: "amc-ghost", text: "Copy" });
+    cp.onclick = () => { navigator.clipboard.writeText(t.a); cp.setText("Copied"); setTimeout(() => cp.setText("Copy"), 1200); };
+    const mk = acts.createEl("button", { cls: "amc-ghost", text: "📄 Create note" });
+    mk.onclick = () => {
+      if (box.querySelector(".amc-save")) return;
+      const row = box.createDiv("amc-save");
+      const def = (this.folderIn?.value.trim() || "").replace(/^\/+|\/+$/g, "");
+      const name = row.createEl("input", { type: "text" });
+      name.value = normalizePath(`${def ? def + "/" : ""}${t.q.replace(/[\\/:*?"<>|#^\[\]]/g, "").slice(0, 50).trim() || "Memory answer"}.md`);
+      const ok = row.createEl("button", { cls: "mod-cta", text: "Create" });
+      const cancel = row.createEl("button", { cls: "amc-ghost", text: "Cancel" }); cancel.onclick = () => row.remove();
+      const go = async () => {
+        try { const f = await this.plugin.createNote(name.value, t); row.empty(); row.createSpan({ cls: "amc-muted", text: "Created " }); const a = row.createEl("a", { text: f.path }); a.onclick = () => this.app.workspace.getLeaf("tab").openFile(f); }
+        catch (e) { new Notice("Couldn't create: " + e.message); }
+      };
+      ok.onclick = go; name.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+      name.focus(); name.setSelectionRange(name.value.lastIndexOf("/") + 1, name.value.length - 3);
+    };
+  }
+
+  toBottom() { requestAnimationFrame(() => { this.scroller.scrollTop = this.scroller.scrollHeight; }); }
+
+  async send() {
+    const q = this.input.value.trim(); if (!q || this.busy) return;
+    this.busy = true; this.sendBtn.disabled = true; this.input.value = ""; this.input.style.height = "auto";
+    if (!this.chat) {
+      this.chatId = String(Date.now());
+      this.plugin.chats[this.chatId] = { title: q.slice(0, 80), folder: this.folderIn.value.trim(), deep: this.deepIn.checked, turns: [], updated: Date.now() };
+      this.msgs.empty();
+    }
+    const c = this.chat; c.folder = this.folderIn.value.trim(); c.deep = this.deepIn.checked;
+    this.userMsg(q);
+    const box = this.msgs.createDiv("amc-bot");
+    const st = box.createDiv("amc-status"); st.createDiv("amc-dot"); const stTxt = st.createSpan({ text: "Thinking…" });
+    const log = box.createEl("details", { cls: "amc-log" }); log.createEl("summary", { text: "Process log" }); const pre = log.createEl("pre");
+    const onLog = (l) => { pre.appendText(l + "\n"); stTxt.setText(l.replace(/^\[[^\]]*\] /, "")); };
+    this.toBottom();
+    try {
+      if (this.pending) { this.plugin.endSession(...this.pending, null); this.pending = null; }
+      const r = await this.plugin.ask(q, onLog, { deep: c.deep, folder: c.folder, history: c.turns });
+      const t = { q, a: r.answer, model: r.model, facts: r.facts.length, secs: r.secs };
+      c.turns.push(t); await this.plugin.saveChat(this.chatId);
+      this.render();
+      await new Promise((res) => setTimeout(res, 300));
+      const lastBot = [...this.msgs.querySelectorAll(".amc-bot")].pop();
+      if (lastBot) lastBot.appendChild(log);
+      if (r.sessionId && lastBot) {
+        this.pending = [r.sessionId, q, r.answer];
+        const acts = lastBot.querySelector(".amc-acts");
+        const rate = (v) => async () => { this.pending = null; up.remove(); dn.remove(); await this.plugin.endSession(r.sessionId, q, r.answer, v); new Notice(v > 0 ? "Thanks 👍" : "Noted, it will learn 👎"); };
+        const up = acts.createEl("button", { cls: "amc-ghost", text: "👍" }); up.onclick = rate(1);
+        const dn = acts.createEl("button", { cls: "amc-ghost", text: "👎" }); dn.onclick = rate(-1);
+      }
+      this.toBottom();
+    } catch (e) { st.removeClass("amc-status"); st.addClass("amc-err"); stTxt.setText("Error: " + e.message); st.querySelector(".amc-dot")?.remove(); }
+    this.busy = false; if (this.sendBtn) this.sendBtn.disabled = false;
+  }
+}
+
+class SettingsTab extends PluginSettingTab {
+  constructor(app, plugin) { super(app, plugin); this.plugin = plugin; }
+  display() {
+    const { containerEl } = this; containerEl.empty();
+    const s = this.plugin.settings;
+    const text = (name, desc, key, secret) => new Setting(containerEl).setName(name).setDesc(desc).addText((t) => {
+      t.setValue(String(s[key])).onChange(async (v) => { s[key] = typeof DEFAULTS[key] === "number" ? Number(v) : v; await this.plugin.save(); });
+      if (secret) t.inputEl.type = "password";
+    });
+    const heading = (t) => new Setting(containerEl).setName(t).setHeading();
+    // Getting started: is the server there, and where to get it.
+    let found = ""; try { found = this.plugin.findBinary(); } catch {}
+    new Setting(containerEl).setName("AmpUp Memory server")
+      .setDesc(found ? `Found at ${found}` : "Not installed yet. This plugin runs the open-source AmpUp Memory server on your machine.")
+      .addButton((b) => b.setButtonText(found ? "Restart" : "How to install").setCta().onClick(async () => {
+        if (!found) return new SetupModal(this.plugin).open();
+        b.setDisabled(true); const ok = await this.plugin.restart(); b.setDisabled(false); if (ok) new Notice("AmpUp Memory: server restarted");
+      }))
+      .addExtraButton((b) => b.setIcon("github").setTooltip("AmpUp Memory on GitHub").onClick(() => window.open(REPO_URL)));
+    heading("Model");
+    new Setting(containerEl).setName("Provider").setDesc("Your signed-in Claude Code needs no API key. Or use a Claude or OpenAI-compatible API key.")
+      .addDropdown((d) => d.addOption("claude-code", "My Claude Code (no key)").addOption("anthropic", "Claude API key").addOption("openai", "OpenAI-compatible API key").setValue(s.provider)
+        .onChange(async (v) => {
+          s.provider = v;
+          if (v === "anthropic") { s.llmBaseUrl = "https://api.anthropic.com/v1"; s.llmModel = "claude-opus-5-5"; s.extractBaseUrl = ""; s.extractModel = ""; s.llmExtraBody = "{}"; }
+          await this.plugin.save(); this.display();
+          await this.plugin.restart(); // the server extracts with the provider it was started with
+        }));
+    text("Effort (Claude)", "low, medium, high, xhigh or max", "effort");
+    text("Deep effort (Claude)", "", "deepEffort");
+    if (s.provider === "claude-code") {
+      let cc = ""; try { cc = this.plugin.claudeBin(); } catch {}
+      text("Claude Code path", cc ? `Found at ${cc}. Leave empty to keep finding it on PATH.` : "Not found on PATH. Install Claude Code and sign in, or set the path to the claude command.", "claudePath");
+      text("Claude model", "Answers your questions: opus, sonnet, haiku or a full model id", "claudeModel");
+      text("Extraction model (optional)", "A cheaper model for turning notes into facts, such as haiku. Empty: the model above", "claudeExtractModel");
+      text("Bridge port", "Local port the memory server extracts through", "bridgePort");
+    } else {
+    text("API key env file", "A .env file holding ANTHROPIC_API_KEY (or OPENAI_API_KEY); used when the key below is empty", "envFile");
+    text("Base URL", "For example https://api.openai.com/v1 or https://openrouter.ai/api/v1", "llmBaseUrl");
+    text("API key", "Sent only to the base URL above and to your local memory server", "llmApiKey", true);
+    text("Model", "Answers your questions (and extracts facts, unless an extraction model is set)", "llmModel");
+    text("Fallback model (optional)", "Answers when the main model is busy or out of quota", "fallbackModel");
+    text("Extraction model (optional)", "A cheaper model for turning notes into facts", "extractModel");
+    text("Max answer tokens", "", "llmMaxTokens");
+    text("Extra request JSON", "Merged into each answer request, for provider-specific options", "llmExtraBody");
+    text("Extraction URL (optional)", "A different OpenAI-compatible URL for the server's fact extraction", "extractBaseUrl");
+    }
+    heading("Memory server");
+    text("Server URL", "Where the AmpUp Memory server listens", "serverUrl");
+    new Setting(containerEl).setName("Start the server automatically").addToggle((t) => t.setValue(s.autoStart).onChange(async (v) => { s.autoStart = v; await this.plugin.save(); }));
+    text("Server binary", "Path to the ampup-memory binary; leave empty to find it in ~/.local/bin or on PATH", "binaryPath");
+    text("Memory folder", "Where the memory is stored; default is .ampup-memory inside the vault", "storeDir");
+    text("Parallel extraction calls", "Keep within your provider's concurrency limit", "extractParallel");
+    heading("Notes");
+    text("Only these folders", "Comma-separated; leave empty to send the whole vault", "includeFolders");
+    text("Chat folder", "Where chats are saved as notes (kept out of the memory)", "chatFolder");
+    text("Excluded folders", "Comma-separated", "excludeFolders");
+    text("Facts per answer", "", "topFacts");
+    heading("Deep questions (plans, itineraries, summaries)");
+    text("Searches per deep question", "The model splits a deep question into this many searches", "deepQueries");
+    text("Extra searches per question", "The extraction model rewrites each question into this many searches in the words your notes would use, so facts that share no words with the question are found too. 0 turns it off", "extraQueries");
+    text("Facts per search", "", "deepFacts");
+    text("Note excerpts", "", "deepExcerpts");
+    text("Max answer tokens", "", "deepMaxTokens");
+    text("Timeout (seconds)", "", "deepTimeoutSecs");
+    new Setting(containerEl).setName("Rebuild memory").setDesc("Deletes the memory and sends the whole vault again (facts are extracted again, which costs model calls)")
+      .addButton((b) => b.setButtonText("Rebuild").onClick(async () => {
+        const p = this.plugin; await p.stopServer(); if (p.store) require("fs").rmSync(p.store, { recursive: true, force: true });
+        p.notes = {}; p.schemaSet = false; await p.save(); if (await p.restart()) new Notice("AmpUp Memory: rebuilding from your notes"); }));
+  }
+}
+
+// Shown when the AmpUp Memory server isn't installed: one command, then retry.
+class SetupModal extends Modal {
+  constructor(plugin) { super(plugin.app); this.plugin = plugin; }
+  onOpen() {
+    const { contentEl } = this; contentEl.addClass("ampup-setup");
+    this.titleEl.setText("Set up AmpUp Memory");
+    contentEl.createEl("p", { text: "This plugin runs AmpUp Memory, an open-source memory server, on your own machine. " +
+      "It turns your notes into dated facts that answers can cite. Install it once with this command in a terminal (macOS or Linux):" });
+    const code = contentEl.createDiv("ampup-setup-code");
+    code.createEl("code", { text: INSTALL_CMD });
+    const copy = code.createEl("button", { text: "Copy", cls: "amc-ghost" });
+    copy.onclick = () => { navigator.clipboard.writeText(INSTALL_CMD); copy.setText("Copied"); setTimeout(() => copy.setText("Copy"), 1200); };
+    contentEl.createEl("p", { cls: "amc-muted", text: "It installs to ~/.local/bin, which this plugin checks. If you put it somewhere else, set its path under Settings → AmpUp Memory → Server binary." });
+    const row = contentEl.createDiv("ampup-setup-row");
+    row.createEl("button", { text: "Open AmpUp Memory on GitHub" }).onclick = () => window.open(REPO_URL);
+    const retry = row.createEl("button", { text: "I've installed it, start", cls: "mod-cta" });
+    retry.onclick = async () => {
+      retry.disabled = true; retry.setText("Starting…");
+      try { this.plugin.findBinary(); } catch (e) { retry.disabled = false; retry.setText("I've installed it, start"); new Notice("AmpUp Memory: " + e.message); return; }
+      this.close(); if (await this.plugin.restart()) new Notice("AmpUp Memory: connected");
+    };
+  }
+  onClose() { this.contentEl.empty(); }
+}

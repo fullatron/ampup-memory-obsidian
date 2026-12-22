@@ -1,0 +1,8 @@
+node_modules/
+data.json
+.ampup-memory/
+.DS_Store
+evals/longmemeval/runs/
+evals/locomo/runs/
+evals/smoke/
+*.log

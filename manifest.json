@@ -1,0 +1,10 @@
+{
+  "id": "ampup-memory",
+  "name": "AmpUp Memory",
+  "version": "0.1.0",
+  "minAppVersion": "1.4.0",
+  "description": "Turn your notes and saved posts into a memory, then ask questions or plan from it, with every answer linked to its source notes. Uses Claude, OpenAI or any compatible API.",
+  "author": "AmpUp",
+  "authorUrl": "https://github.com/A79-ai/ampup-memory",
+  "isDesktopOnly": true
+}
