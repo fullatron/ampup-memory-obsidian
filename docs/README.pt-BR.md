@@ -4,21 +4,25 @@
 [Español](README.es.md) · **Português** · [Français](README.fr.md) ·
 [Deutsch](README.de.md) · [हिन्दी](README.hi.md)
 
-Faça perguntas ao seu cofre e receba respostas com links para as notas de onde elas vieram.
+Pergunte qualquer coisa ao seu segundo cérebro e receba respostas com links para as notas de onde elas vieram.
 
-Este plugin roda o **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)**, um servidor de memória de código
-aberto, na sua própria máquina. O AmpUp Memory lê suas notas e as transforma em fatos com data: o que você fez,
-decidiu, comprou, planejou e o que te contaram. Quando você faz uma pergunta, o plugin busca nesses fatos e um modelo
-escreve a resposta, citando cada nota que usou.
+Muita gente usa o Obsidian como segundo cérebro: um só lugar para o que pensa, aprende, faz e guarda. O AmpUp Memory lê
+esse lugar do jeito que você esperaria de um bom assistente, e guarda tudo na memória. O que quer que você mantenha no
+seu cofre, dá para perguntar sobre isso:
 
-Ele foi feito para as notas que as pessoas realmente escrevem:
+- **O que aconteceu e quando**: notas diárias, diários, registros.
+- **O que foi decidido e o que ainda está em aberto**: trabalho, projetos, reuniões, as pessoas com quem você trabalha.
+- **O que você sabe sobre um assunto**: pesquisas, notas de leitura e de cursos, notas de literatura, um Zettelkasten.
+- **O que você estava pensando**: ideias, rascunhos, planos e metas, e como eles mudaram.
+- **O que você salvou**: artigos, recortes da web, posts, favoritos, chats de IA salvos.
+- **Os detalhes da sua vida**: saúde, dinheiro, casa, viagens, família e amigos.
 
-- **Diários**: "Quando foi a última vez que me senti esgotado assim, e o que ajudou?"
-- **Reuniões e 1:1s**: "O que eu e a Priya combinamos sobre o roadmap do terceiro trimestre?"
-- **Projetos**: "Quais decisões do redesign do site ainda estão em aberto?"
-- **Notas de leitura**: "O que li este ano sobre hábitos, e o que cada livro sugeria?"
-- **Viagens e posts salvos**: "Monte meus 12 dias no Japão com os lugares que salvei."
-- **Chats de IA salvos**: "O que o assistente sugeriu para o meu plano de corrida no mês passado?"
+Ele também funciona cruzando tudo isso: "O que aprendi desde que comecei este projeto?", "O que planejei para este mês,
+e o que aconteceu de fato?" ou simplesmente "O que minhas notas dizem sobre isso?"
+
+Este plugin roda o **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)**, um servidor de memória de código aberto,
+na sua própria máquina. O AmpUp Memory transforma suas notas em fatos com data. Quando você faz uma pergunta, o plugin
+busca nesses fatos e um modelo escreve a resposta, citando cada nota que usou.
 
 > ⭐ Se isto for útil, [dê uma estrela ao AmpUp Memory no GitHub](https://github.com/A79-ai/ampup-memory). É o motor
 > que faz a parte de lembrar.
@@ -27,11 +31,11 @@ Ele foi feito para as notas que as pessoas realmente escrevem:
 
 - **Ask memory** (perguntar à memória): uma pergunta rápida, respondida a partir das suas notas, com `[[links]]` para
   as notas usadas.
-- **Plan from memory (deep)** (planejar a partir da memória, a fundo): roteiros, comparações e resumos. A pergunta é
+- **Plan from memory (deep)** (planejar a partir da memória, a fundo): planos, comparações e resumos. A pergunta é
   dividida em várias buscas para que a resposta se apoie em muitas notas.
 - **Memory chat** (chat com a memória): uma visualização de chat com histórico e perguntas de acompanhamento, em uma
   aba ou na barra lateral. Cada chat também é salvo como nota.
-- **Only this folder** (só esta pasta): limita uma pergunta a uma pasta, como `Japan Trip/`.
+- **Only this folder** (só esta pasta): limita uma pergunta a uma pasta, como um projeto ou um curso.
 - **👍 / 👎**: avalie uma resposta. O AmpUp Memory aprende com suas avaliações e dá ao modelo dicas curtas para
   perguntas parecidas no futuro.
 

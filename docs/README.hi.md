@@ -4,21 +4,25 @@
 [Español](README.es.md) · [Português](README.pt-BR.md) · [Français](README.fr.md) ·
 [Deutsch](README.de.md) · **हिन्दी**
 
-अपने vault से सवाल पूछिए और ऐसे जवाब पाइए जो उन notes से link होते हैं जिनसे वे लिए गए हैं।
+अपने second brain से कुछ भी पूछिए, और ऐसे जवाब पाइए जो उन्हीं notes से link होते हैं जिनसे वे आए हैं।
+
+लोग Obsidian को second brain की तरह इस्तेमाल करते हैं: एक ऐसी जगह जहाँ वे जो सोचते, सीखते, करते और save करते हैं, सब
+रहता है। AmpUp Memory इस जगह को वैसे पढ़ता है जैसे आप किसी अच्छे assistant से उम्मीद करेंगे, और इसे याद रखता है। आप
+अपने vault में जो भी रखते हों, उसके बारे में पूछ सकते हैं:
+
+- **क्या हुआ और कब**: daily notes, डायरी, logs।
+- **क्या तय हुआ और क्या अभी बाकी है**: काम, projects, meetings, और वे लोग जिनके साथ आप काम करते हैं।
+- **किसी topic के बारे में आप क्या जानते हैं**: research, पढ़ाई और course के notes, literature notes, Zettelkasten।
+- **आप क्या सोच रहे थे**: ideas, drafts, plans और goals, और वे समय के साथ कैसे बदले।
+- **आपने क्या save किया**: articles, web clips, posts, bookmarks, saved AI chats।
+- **आपकी ज़िंदगी की बारीकियाँ**: सेहत, पैसा, घर, यात्रा, परिवार और दोस्त।
+
+यह इन सबको जोड़कर भी काम करता है: "इस project को शुरू करने के बाद से मैंने क्या सीखा?", "इस महीने मैंने क्या plan
+किया था, और असल में क्या हुआ?", या बस "इस बारे में मेरे notes क्या कहते हैं?"
 
 यह plugin **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)**, एक open-source memory server, को आपकी अपनी
-मशीन पर चलाता है। AmpUp Memory आपके notes पढ़ता है और उन्हें तारीख वाले facts में बदल देता है: आपने क्या किया, क्या
-तय किया, क्या खरीदा, क्या plan किया और आपको क्या बताया गया। जब आप सवाल पूछते हैं, तो plugin इन facts में खोजता है
-और एक model से जवाब लिखवाता है, जिसमें इस्तेमाल किए गए हर note का हवाला होता है।
-
-यह उन notes के लिए बना है जो लोग असल में लिखते हैं:
-
-- **डायरी**: "पिछली बार मैं इतना burnt out कब महसूस कर रहा था, और तब किस चीज़ से मदद मिली थी?"
-- **Meetings और 1:1**: "Q3 roadmap के बारे में Priya और मैंने क्या तय किया था?"
-- **Projects**: "Website redesign के कौन-से फ़ैसले अभी भी बाकी हैं?"
-- **पढ़ाई के notes**: "इस साल मैंने आदतों के बारे में क्या पढ़ा, और हर किताब ने क्या सुझाया?"
-- **यात्रा और saved posts**: "मेरी saved जगहों से जापान के 12 दिनों का plan बना दो।"
-- **Saved AI chats**: "पिछले महीने assistant ने मेरे running plan के लिए क्या सुझाया था?"
+मशीन पर चलाता है। AmpUp Memory आपके notes को तारीख वाले facts में बदल देता है। जब आप सवाल पूछते हैं, तो plugin इन
+facts में खोजता है और एक model से जवाब लिखवाता है, जिसमें इस्तेमाल किए गए हर note का हवाला होता है।
 
 > ⭐ अगर यह काम का लगे, तो [GitHub पर AmpUp Memory को star दें](https://github.com/A79-ai/ampup-memory)। याद रखने
 > का काम वही engine करता है।
@@ -27,11 +31,11 @@
 
 - **Ask memory** (memory से पूछें): छोटा सवाल, जिसका जवाब आपके notes से आता है, साथ में इस्तेमाल हुए notes के
   `[[links]]`।
-- **Plan from memory (deep)** (memory से plan, विस्तार से): itinerary, तुलना और सारांश। सवाल को कई searches में बाँटा
+- **Plan from memory (deep)** (memory से plan, विस्तार से): plans, तुलना और सारांश। सवाल को कई searches में बाँटा
   जाता है ताकि जवाब कई notes पर आधारित हो।
 - **Memory chat**: history और follow-up सवालों वाला chat view, किसी tab में या sidebar में। हर chat एक note के रूप
   में भी save होती है।
-- **Only this folder** (सिर्फ़ यह folder): सवाल को एक ही folder तक सीमित रखें, जैसे `Japan Trip/`।
+- **Only this folder** (सिर्फ़ यह folder): सवाल को एक ही folder तक सीमित रखें, जैसे कोई project या course।
 - **👍 / 👎**: जवाब को rate करें। AmpUp Memory आपकी ratings से सीखता है और आगे मिलते-जुलते सवालों पर model को छोटी
   सलाह देता है।
 

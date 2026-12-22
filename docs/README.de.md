@@ -4,21 +4,27 @@
 [Español](README.es.md) · [Português](README.pt-BR.md) · [Français](README.fr.md) ·
 **Deutsch** · [हिन्दी](README.hi.md)
 
-Stellen Sie Ihrem Vault Fragen und erhalten Sie Antworten, die auf die Notizen verlinken, aus denen sie stammen.
+Fragen Sie Ihr zweites Gehirn, was Sie wollen, und erhalten Sie Antworten, die auf die Notizen verlinken, aus denen sie
+stammen.
 
-Dieses Plugin betreibt **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)**, einen Open-Source-Memory-Server,
-auf Ihrem eigenen Rechner. AmpUp Memory liest Ihre Notizen und macht daraus datierte Fakten: was Sie getan,
-entschieden, gekauft und geplant haben und was man Ihnen gesagt hat. Wenn Sie eine Frage stellen, durchsucht das
+Viele nutzen Obsidian als zweites Gehirn: ein Ort für alles, was sie denken, lernen, tun und aufbewahren. AmpUp Memory
+liest diesen Ort so, wie Sie es sich von einem guten Assistenten wünschen würden, und merkt ihn sich. Was immer Sie in
+Ihrem Vault ablegen, Sie können danach fragen:
+
+- **Was wann passiert ist**: tägliche Notizen, Tagebücher, Logs.
+- **Was entschieden wurde und was noch offen ist**: Arbeit, Projekte, Meetings, die Menschen, mit denen Sie arbeiten.
+- **Was Sie über ein Thema wissen**: Recherchen, Lese- und Kursnotizen, Literaturnotizen, ein Zettelkasten.
+- **Was Ihnen durch den Kopf ging**: Ideen, Entwürfe, Pläne und Ziele, und wie sie sich verändert haben.
+- **Was Sie gespeichert haben**: Artikel, Web-Clips, Beiträge, Lesezeichen, gespeicherte KI-Chats.
+- **Die Details Ihres Lebens**: Gesundheit, Geld, Zuhause, Reisen, Familie und Freunde.
+
+Es funktioniert auch über all das hinweg: „Was habe ich gelernt, seit ich mit diesem Projekt angefangen habe?“, „Was
+hatte ich mir für diesen Monat vorgenommen, und was ist tatsächlich passiert?“ oder einfach „Was sagen meine Notizen
+dazu?“
+
+Dieses Plugin betreibt **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)**, einen Open-Source-Memory-Server, auf
+Ihrem eigenen Rechner. AmpUp Memory macht aus Ihren Notizen datierte Fakten. Wenn Sie eine Frage stellen, durchsucht das
 Plugin diese Fakten und lässt ein Modell die Antwort schreiben, mit Verweis auf jede verwendete Notiz.
-
-Es ist für die Notizen gemacht, die man tatsächlich führt:
-
-- **Tagebücher**: „Wann war ich zuletzt so ausgebrannt, und was hat mir geholfen?“
-- **Meetings und Einzelgespräche**: „Worauf haben Priya und ich uns bei der Q3-Roadmap geeinigt?“
-- **Projekte**: „Welche Entscheidungen zum Website-Redesign sind noch offen?“
-- **Lesenotizen**: „Was habe ich dieses Jahr über Gewohnheiten gelesen, und was hat jedes Buch empfohlen?“
-- **Reisen und gespeicherte Beiträge**: „Plane meine 12 Tage in Japan anhand der Orte, die ich gespeichert habe.“
-- **Gespeicherte KI-Chats**: „Was hat mir der Assistent letzten Monat für meinen Laufplan vorgeschlagen?“
 
 > ⭐ Wenn Ihnen das nützt, [geben Sie AmpUp Memory einen Stern auf GitHub](https://github.com/A79-ai/ampup-memory).
 > Das ist die Engine, die sich alles merkt.
@@ -27,11 +33,11 @@ Es ist für die Notizen gemacht, die man tatsächlich führt:
 
 - **Ask memory** (Gedächtnis fragen): eine kurze Frage, beantwortet aus Ihren Notizen, mit `[[Links]]` zu den
   verwendeten Notizen.
-- **Plan from memory (deep)** (aus dem Gedächtnis planen, ausführlich): Reiserouten, Vergleiche und Zusammenfassungen.
+- **Plan from memory (deep)** (aus dem Gedächtnis planen, ausführlich): Pläne, Vergleiche und Zusammenfassungen.
   Die Frage wird in mehrere Suchen aufgeteilt, damit die Antwort auf viele Notizen zurückgreift.
 - **Memory chat** (Gedächtnis-Chat): eine Chat-Ansicht mit Verlauf und Rückfragen, in einem Tab oder in der
   Seitenleiste. Jeder Chat wird außerdem als Notiz gespeichert.
-- **Only this folder** (nur dieser Ordner): eine Frage auf einen Ordner beschränken, etwa `Japan Trip/`.
+- **Only this folder** (nur dieser Ordner): eine Frage auf einen Ordner beschränken, etwa auf ein Projekt oder einen Kurs.
 - **👍 / 👎**: eine Antwort bewerten. AmpUp Memory lernt aus Ihren Bewertungen und gibt dem Modell bei späteren,
   ähnlichen Fragen kurze Hinweise.
 

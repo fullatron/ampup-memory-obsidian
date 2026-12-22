@@ -4,21 +4,27 @@
 [Español](README.es.md) · [Português](README.pt-BR.md) · **Français** ·
 [Deutsch](README.de.md) · [हिन्दी](README.hi.md)
 
-Posez des questions à votre coffre (vault) et obtenez des réponses qui renvoient aux notes d'où elles viennent.
+Posez n'importe quelle question à votre second cerveau et obtenez des réponses qui renvoient aux notes d'où elles
+viennent.
+
+Beaucoup de gens utilisent Obsidian comme un second cerveau : un seul endroit pour ce qu'ils pensent, apprennent, font
+et mettent de côté. AmpUp Memory lit cet endroit comme vous l'attendriez d'un bon assistant, et s'en souvient. Quoi que
+vous conserviez dans votre coffre, vous pouvez poser des questions à son sujet :
+
+- **Ce qui s'est passé, et quand** : notes quotidiennes, journaux, carnets de bord.
+- **Ce qui a été décidé et ce qui reste en suspens** : le travail, les projets, les réunions, les personnes avec qui
+  vous travaillez.
+- **Ce que vous savez sur un sujet** : recherches, notes de lecture et de cours, notes de littérature, un Zettelkasten.
+- **Ce que vous aviez en tête** : idées, brouillons, plans et objectifs, et la façon dont ils ont évolué.
+- **Ce que vous avez enregistré** : articles, captures web, publications, favoris, conversations avec une IA.
+- **Les détails de votre vie** : santé, argent, maison, voyages, famille et amis.
+
+Il fonctionne aussi en croisant tout cela : « Qu'ai-je appris depuis que j'ai commencé ce projet ? », « Qu'avais-je
+prévu pour ce mois-ci, et que s'est-il réellement passé ? » ou tout simplement « Que disent mes notes à ce sujet ? »
 
 Ce plugin fait tourner **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)**, un serveur de mémoire open source,
-sur votre propre machine. AmpUp Memory lit vos notes et en tire des faits datés : ce que vous avez fait, décidé,
-acheté, prévu, et ce qu'on vous a dit. Quand vous posez une question, le plugin cherche parmi ces faits et demande
-à un modèle de rédiger la réponse, en citant chaque note utilisée.
-
-Il est pensé pour les notes que l'on tient vraiment :
-
-- **Journaux** : « Quand me suis-je senti aussi épuisé pour la dernière fois, et qu'est-ce qui m'a aidé ? »
-- **Réunions et tête-à-tête** : « Sur quoi Priya et moi nous sommes-nous mis d'accord pour la feuille de route du T3 ? »
-- **Projets** : « Quelles décisions sur la refonte du site web sont encore en suspens ? »
-- **Notes de lecture** : « Qu'ai-je lu cette année sur les habitudes, et que conseillait chaque livre ? »
-- **Voyages et publications enregistrées** : « Organise mes 12 jours au Japon à partir des lieux que j'ai enregistrés. »
-- **Conversations avec une IA enregistrées** : « Que m'a proposé l'assistant le mois dernier pour mon programme de course à pied ? »
+sur votre propre machine. AmpUp Memory transforme vos notes en faits datés. Quand vous posez une question, le plugin
+cherche parmi ces faits et demande à un modèle de rédiger la réponse, en citant chaque note utilisée.
 
 > ⭐ Si ce plugin vous est utile, [mettez une étoile à AmpUp Memory sur GitHub](https://github.com/A79-ai/ampup-memory).
 > C'est le moteur qui se charge de retenir.
@@ -27,11 +33,11 @@ Il est pensé pour les notes que l'on tient vraiment :
 
 - **Ask memory** (interroger la mémoire) : une question rapide, avec une réponse tirée de vos notes et des
   `[[liens]]` vers les notes utilisées.
-- **Plan from memory (deep)** (planifier à partir de la mémoire, mode approfondi) : itinéraires, comparaisons et
+- **Plan from memory (deep)** (planifier à partir de la mémoire, mode approfondi) : plans, comparaisons et
   synthèses. La question est découpée en plusieurs recherches pour que la réponse s'appuie sur de nombreuses notes.
 - **Memory chat** (conversation avec la mémoire) : une vue de discussion avec historique et questions de suivi, dans
   un onglet ou dans la barre latérale. Chaque conversation est aussi enregistrée comme note.
-- **Only this folder** (uniquement ce dossier) : limitez une question à un seul dossier, par exemple `Japan Trip/`.
+- **Only this folder** (uniquement ce dossier) : limitez une question à un seul dossier, par exemple un projet ou un cours.
 - **👍 / 👎** : notez une réponse. AmpUp Memory apprend de vos notes et donne au modèle de brefs conseils pour les
   questions similaires à venir.
 

@@ -4,21 +4,24 @@
 [Español](docs/README.es.md) · [Português](docs/README.pt-BR.md) · [Français](docs/README.fr.md) ·
 [Deutsch](docs/README.de.md) · [हिन्दी](docs/README.hi.md)
 
-Ask your vault questions and get answers that link back to the notes they came from.
+Ask your second brain anything, and get answers that link back to the notes they came from.
+
+People use Obsidian as a second brain: one place for what they think, learn, do and save. AmpUp Memory reads that
+place the way you'd want a good assistant to, and remembers it. Whatever you keep in your vault, you can ask about it:
+
+- **What happened and when**: daily notes, journals, logs.
+- **What was decided and what's still open**: work, projects, meetings, the people you work with.
+- **What you know about a topic**: research, reading and course notes, literature notes, a Zettelkasten.
+- **What you were thinking**: ideas, drafts, plans and goals, and how they changed.
+- **What you saved**: articles, web clips, posts, bookmarks, saved AI chats.
+- **The details of your life**: health, money, home, travel, family and friends.
+
+It also works across all of these: "What have I learned since I started this project?", "What did I plan for this
+month, and what actually happened?", or simply "What do my notes say about this?"
 
 This plugin runs **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)**, an open-source memory server, on your own
-machine. AmpUp Memory reads your notes and turns them into dated facts: what you did, decided, bought, planned and
-were told. When you ask a question, the plugin searches those facts and has a model write the answer, citing each
-note it used.
-
-It is built for the notes people actually keep:
-
-- **Journals**: "When did I last feel this burnt out, and what helped?"
-- **Meetings and 1:1s**: "What did Priya and I agree about the Q3 roadmap?"
-- **Projects**: "Which decisions on the website redesign are still open?"
-- **Reading notes**: "What have I read this year about habits, and what did each book suggest?"
-- **Travel and saved posts**: "Plan my 12 days in Japan from the places I saved."
-- **Saved AI chats**: "What did the assistant suggest for my running plan last month?"
+machine. AmpUp Memory turns your notes into dated facts. When you ask a question, the plugin searches those facts and
+has a model write the answer, citing each note it used.
 
 > ⭐ If this is useful, [star AmpUp Memory on GitHub](https://github.com/A79-ai/ampup-memory). That's the engine doing
 > the remembering.
@@ -26,10 +29,10 @@ It is built for the notes people actually keep:
 ## What you can do
 
 - **Ask memory**: a quick question, answered from your notes, with `[[links]]` to the notes it used.
-- **Plan from memory (deep)**: itineraries, comparisons and summaries. The question is split into several searches
+- **Plan from memory (deep)**: plans, comparisons and summaries. The question is split into several searches
   so the answer draws on many notes.
 - **Memory chat**: a chat view with history and follow-ups, in a tab or the sidebar. Each chat is also saved as a note.
-- **Only this folder**: keep a question to one folder, such as `Japan Trip/`.
+- **Only this folder**: keep a question to one folder, such as a project or a course.
 - **👍 / 👎**: rate an answer. AmpUp Memory learns from your ratings and gives the model short advice on later
   questions like it.
 
