@@ -1,0 +1,208 @@
+# AmpUp Memory für Obsidian
+
+[English](../README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) ·
+[Español](README.es.md) · [Português](README.pt-BR.md) · [Français](README.fr.md) ·
+**Deutsch** · [हिन्दी](README.hi.md)
+
+Stellen Sie Ihrem Vault Fragen und erhalten Sie Antworten, die auf die Notizen verlinken, aus denen sie stammen.
+
+Dieses Plugin betreibt **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)**, einen Open-Source-Memory-Server,
+auf Ihrem eigenen Rechner. AmpUp Memory liest Ihre Notizen und macht daraus datierte Fakten: was Sie getan,
+entschieden, gekauft und geplant haben und was man Ihnen gesagt hat. Wenn Sie eine Frage stellen, durchsucht das
+Plugin diese Fakten und lässt ein Modell die Antwort schreiben, mit Verweis auf jede verwendete Notiz.
+
+Es ist für die Notizen gemacht, die man tatsächlich führt:
+
+- **Tagebücher**: „Wann war ich zuletzt so ausgebrannt, und was hat mir geholfen?“
+- **Meetings und Einzelgespräche**: „Worauf haben Priya und ich uns bei der Q3-Roadmap geeinigt?“
+- **Projekte**: „Welche Entscheidungen zum Website-Redesign sind noch offen?“
+- **Lesenotizen**: „Was habe ich dieses Jahr über Gewohnheiten gelesen, und was hat jedes Buch empfohlen?“
+- **Reisen und gespeicherte Beiträge**: „Plane meine 12 Tage in Japan anhand der Orte, die ich gespeichert habe.“
+- **Gespeicherte KI-Chats**: „Was hat mir der Assistent letzten Monat für meinen Laufplan vorgeschlagen?“
+
+> ⭐ Wenn Ihnen das nützt, [geben Sie AmpUp Memory einen Stern auf GitHub](https://github.com/A79-ai/ampup-memory).
+> Das ist die Engine, die sich alles merkt.
+
+## Was Sie damit tun können
+
+- **Ask memory** (Gedächtnis fragen): eine kurze Frage, beantwortet aus Ihren Notizen, mit `[[Links]]` zu den
+  verwendeten Notizen.
+- **Plan from memory (deep)** (aus dem Gedächtnis planen, ausführlich): Reiserouten, Vergleiche und Zusammenfassungen.
+  Die Frage wird in mehrere Suchen aufgeteilt, damit die Antwort auf viele Notizen zurückgreift.
+- **Memory chat** (Gedächtnis-Chat): eine Chat-Ansicht mit Verlauf und Rückfragen, in einem Tab oder in der
+  Seitenleiste. Jeder Chat wird außerdem als Notiz gespeichert.
+- **Only this folder** (nur dieser Ordner): eine Frage auf einen Ordner beschränken, etwa `Japan Trip/`.
+- **👍 / 👎**: eine Antwort bewerten. AmpUp Memory lernt aus Ihren Bewertungen und gibt dem Modell bei späteren,
+  ähnlichen Fragen kurze Hinweise.
+
+### Worauf es achtet
+
+- **Beiläufig Gesagtes.** „Hab mir heute einen Stehschreibtisch geholt, wie stelle ich ihn am besten ein?“ wird als
+  Kauf gespeichert, nicht nur als Frage.
+- **Veränderungen über die Zeit.** Wenn sich etwas ändert (ein neuer Job, eine neue Adresse, ein neues Ziel), gilt der
+  neueste Stand, und der alte bleibt erhalten, damit Sie fragen können, was sich geändert hat.
+- **Datumsangaben.** „Letztes Wochenende“ und „vor zwei Wochen“ werden in echte Daten umgewandelt. So können Sie
+  fragen, was im März passiert ist oder wie lange etwas her ist.
+- **Wessen Fakt es ist.** Was Sie getan haben, was jemand anderes in einem Meeting gesagt hat und was ein Assistent
+  nur vorgeschlagen hat, wird auseinandergehalten.
+- **Vorschläge, die zu Ihnen passen.** Tipps bauen auf dem auf, was Sie laut Ihren Notizen schon haben, tun oder
+  lernen, statt Ihnen etwas zum Kauf zu empfehlen, das Sie bereits besitzen.
+
+Notizen mit `source`, `url`, `creator` oder `author` im Frontmatter gelten als von jemand anderem übernommen: Ihre
+Fakten handeln von den Orten und Themen, um die es darin geht, nicht von Ihnen.
+
+## Installation
+
+### 1. Den AmpUp-Memory-Server installieren (einmalig)
+
+macOS oder Linux:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh | sh
+```
+
+Damit wird `ampup-memory` nach `~/.local/bin` installiert, wo das Plugin danach sucht. Findet das Plugin es nicht,
+zeigt es Ihnen diese Schritte an. Weitere Installationswege stehen in der
+[README von AmpUp Memory](https://github.com/A79-ai/ampup-memory#other-ways-to-install).
+
+### 2. Das Plugin installieren
+
+- **Aus Obsidian heraus**: Einstellungen → Community-Plugins → Durchsuchen → nach „AmpUp Memory“ suchen. *(Wird noch
+  geprüft; bis es gelistet ist, verwenden Sie BRAT.)*
+- **Mit [BRAT](https://github.com/TfTHacker/obsidian42-brat)**: die URL dieses Repositorys als Beta-Plugin hinzufügen.
+- **Von Hand**: `main.js`, `manifest.json` und `styles.css` aus dem
+  [neuesten Release](../../../releases/latest) nach `<your vault>/.obsidian/plugins/ampup-memory/` herunterladen und
+  das Plugin dann aktivieren.
+
+### 3. Ein Modell wählen
+
+Einstellungen → AmpUp Memory → Model:
+
+| Anbieter | Was Sie brauchen |
+|---|---|
+| Claude API key | Einen Anthropic-API-Schlüssel |
+| OpenAI-compatible | Einen Schlüssel und eine Basis-URL für OpenAI, OpenRouter, Gemini oder eine andere kompatible API |
+| My signed-in Claude | Das Kommandozeilen-Tool `claude`, angemeldet |
+
+Dasselbe Modell extrahiert die Fakten aus Ihren Notizen und schreibt die Antworten. Für die Extraktion können Sie
+ein günstigeres Modell einstellen: Wir testen mit einem kleinen Modell (etwa Claude Haiku), das die Notizen liest,
+und einem großen (etwa Claude Opus), das antwortet.
+
+## Wie gut es sich erinnert
+
+Wir testen das Plugin mit zwei öffentlichen Benchmarks für Langzeitgedächtnis. Die Benchmarks dienten dazu, Lücken
+zu finden. Jede Korrektur wurde als allgemeine Regel für alltägliche Notizen formuliert und dann an Fragen geprüft,
+die während der Entwicklung nie angesehen wurden.
+
+**Aufbau:** Jeder Chatverlauf wird in einem Vault gespeichert, eine Notiz pro Unterhaltung, und das Plugin liest ihn
+genau so, wie es Ihren lesen würde. Claude Haiku 5.5 extrahiert die Fakten, Claude Opus 5.5 antwortet, und Claude
+Opus 5.5 bewertet jede Antwort anhand der Referenzantwort des Benchmarks. Gemessen im Dezember 2026.
+
+### LongMemEval
+
+[LongMemEval](https://github.com/xiaowu0162/LongMemEval) (LongMemEval-S) stellt Fragen zum Chatverlauf einer Person,
+jeweils rund 50 Unterhaltungen (etwa 115.000 Tokens): einzelne Fakten, Fakten verteilt über mehrere Unterhaltungen,
+Daten und Zeitabläufe, Dinge, die sich geändert haben, Vorlieben sowie Fragen, die der Verlauf nicht beantworten
+kann.
+
+Auf derselben Stichprobe von 120 Fragen, mit denselben Modellen:
+
+| System | Richtig | Ungefähre Kosten pro Frage |
+|---|---|---|
+| **AmpUp Memory für Obsidian** | **95.8%** (115/120) | **~$0.25** |
+| Mem0 | 95.8% (115/120) | ~$0.38 |
+| Gesamter Verlauf im Prompt (ohne Gedächtnis) | 96.7% (116/120) | ~$0.50 |
+
+Die drei liegen bei unterschiedlichen Fragen falsch: Das Plugin hat 3 Fragen richtig beantwortet, die Mem0 verfehlt
+hat, und 3 verfehlt, die Mem0 richtig hatte; gegenüber dem gesamten Verlauf hat es 3 gewonnen und 4 verloren.
+
+**Bei Fragen, die während der Entwicklung nie verwendet wurden** (120 andere Fragen aus LongMemEval-S, gleiche
+Mischung der Fragetypen, von Grund auf neu eingelesen), erreichte das Plugin **93.3%** (112/120):
+
+| Fragetyp | Richtig |
+|---|---|
+| Etwas, das Sie in einer Unterhaltung gesagt haben | 18/18 |
+| Etwas, das der Assistent gesagt hat | 20/20 |
+| Fakten, die sich geändert haben | 22/22 |
+| Fakten verteilt über mehrere Unterhaltungen | 24/27 |
+| Daten und Zeitabläufe | 20/23 |
+| Vorlieben | 8/10 |
+
+### LoCoMo
+
+[LoCoMo](https://github.com/snap-research/locomo) fragt nach langen Unterhaltungen zwischen zwei Personen über viele
+Monate. Bei 361 Fragen, die während der Entwicklung nie verwendet wurden, erreichte das Plugin **95.3%** (344/361).
+
+### Zu den Kosten
+
+Die Kosten sind die ungefähren API-Kosten pro Frage zu Listenpreisen, einschließlich des Einlesens des gesamten
+Verlaufs. In LongMemEval bringt jede Frage ihren eigenen Verlauf mit, daher liest das Plugin für jede Frage rund 50
+Unterhaltungen. In einem echten Vault werden die Notizen einmal gelesen und danach nur noch neue oder geänderte
+Notizen, sodass die meisten Fragen nur die Antwort kosten. Mit dem gesamten Verlauf im Prompt zahlt man bei jeder
+Frage für den kompletten Verlauf, und diese Kosten wachsen mit dem Vault.
+
+Die Ergebnisse für Mem0 und den gesamten Verlauf stammen aus internen Läufen dieser Systeme durch AmpUp, mit
+denselben 120 Fragen und denselben Modellen, unter Verwendung von Mem0s eigenem Benchmark-Harness; sie sind noch
+nicht veröffentlicht. Die verwendeten Skripte liegen in [`evals/`](../evals); die Datensätze werden separat
+heruntergeladen.
+
+## Vor der Installation: was dieses Plugin außerhalb von Obsidian tut
+
+Obsidian verlangt von Plugins, das vorab offenzulegen.
+
+- **Es startet ein Programm auf Ihrem Rechner.** Es startet den AmpUp-Memory-Server (`ampup-memory`) und beendet ihn,
+  wenn Obsidian geschlossen wird. Mit „My signed-in Claude“ startet es außerdem das Kommandozeilen-Tool `claude`.
+- **Es öffnet lokale Ports.** Der Memory-Server lauscht auf `127.0.0.1:8094`. Mit „My signed-in Claude“ lauscht
+  zusätzlich eine kleine lokale Bridge auf `127.0.0.1:8097`. Beide nehmen nur Verbindungen von diesem Rechner an.
+- **Es sendet Ihre Notizen an das Modell Ihrer Wahl.** Der Text der gelesenen Notizen (der ganze Vault oder nur die
+  Ordner, die Sie einschließen) geht zur Faktenextraktion an Ihren Modellanbieter, und die passenden Fakten werden
+  mit jeder Frage mitgeschickt. An AmpUp wird nichts gesendet. Die eigene Telemetrie und die Update-Prüfung des
+  Servers sind abgeschaltet. Beim ersten Start lädt der Server ONNX Runtime aus seinem GitHub-Release herunter (per
+  sha256 geprüft und in `~/.ampup-memory` abgelegt), um Suchergebnisse lokal zu ranken.
+- **Es braucht ein Konto bei einem Modellanbieter.** Der API-Schlüssel wird in der Einstellungsdatei dieses Plugins
+  in Ihrem Vault gespeichert (`.obsidian/plugins/ampup-memory/data.json`) oder aus einer `.env`-Datei gelesen, auf
+  die Sie verweisen.
+- **Es schreibt Dateien außerhalb Ihrer Notizen.** Das Gedächtnis liegt in `.ampup-memory/` in Ihrem Vault, einem
+  versteckten Ordner, den Obsidian nicht anzeigt, sofern Sie keinen anderen Ordner wählen. Chats und gespeicherte
+  Antworten werden als Notizen geschrieben; sie bleiben aus dem Gedächtnis ausgeschlossen, damit alte Antworten nicht
+  wieder als Fakten eingelesen werden.
+- **Nur für Desktop**, unter macOS und Linux.
+
+## Wichtige Einstellungen
+
+- **Only these folders / Excluded folders** (nur diese Ordner / ausgeschlossene Ordner): was an das Gedächtnis
+  gesendet wird.
+- **Rebuild memory** (Gedächtnis neu aufbauen): löscht das Gedächtnis und liest den ganzen Vault neu ein (das kostet
+  Modellaufrufe).
+- **Start the server automatically** (Server automatisch starten): ausschalten, um einen selbst betriebenen
+  AmpUp-Memory-Server zu nutzen. In diesem Modus stellt das Plugin nur Fragen; es sendet keine Notizen.
+
+## Fehlerbehebung
+
+- **„Server not installed“** (Server nicht installiert): Führen Sie den Installationsbefehl oben aus, rufen Sie dann
+  in der Befehlspalette „Set up the memory server“ (Memory-Server einrichten) auf und klicken Sie auf
+  *I've installed it, start* (installiert, starten).
+- **Der Server ist nicht gestartet**: Sehen Sie in `server.log` im Memory-Ordner nach (`.ampup-memory/` in Ihrem
+  Vault).
+- **Die Antworten sagen, es gebe noch keine Fakten**: Die Extraktion läuft im Hintergrund, nachdem die Notizen
+  geladen wurden; große Vaults brauchen beim ersten Mal eine Weile.
+
+## Entwicklung
+
+Das Plugin besteht aus einer einzigen, nicht gebündelten `main.js`, es gibt also keinen Build-Schritt.
+`scripts/harness/run.js` führt es außerhalb von Obsidian gegen einen Vault-Ordner aus:
+
+```sh
+node scripts/harness/run.js path/to/vault "What did I decide about the kitchen renovation?"
+```
+
+Wenn Sie es mit „My signed-in Claude“ in einer Schleife laufen lassen und zusätzlich das AmpUp-Memory-Plugin für
+Claude Code verwenden, setzen Sie `AMPUP_MEMORY_HOOKS=off`, damit die Testaufrufe keine Memory-Sessions öffnen. Die
+eigenen Aufrufe des Plugins setzen das bereits.
+
+Releases: `version` in `manifest.json` und `versions.json` erhöhen, dann einen Tag mit derselben Version pushen
+(`0.1.1`). Der Release-Workflow hängt `main.js`, `manifest.json` und `styles.css` an.
+
+## Lizenz
+
+Apache 2.0, wie [AmpUp Memory](https://github.com/A79-ai/ampup-memory).

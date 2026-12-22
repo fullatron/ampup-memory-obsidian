@@ -1,0 +1,203 @@
+# AmpUp Memory para Obsidian
+
+[English](../README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) ·
+**Español** · [Português](README.pt-BR.md) · [Français](README.fr.md) ·
+[Deutsch](README.de.md) · [हिन्दी](README.hi.md)
+
+Hazle preguntas a tu bóveda y recibe respuestas con enlaces a las notas de donde salieron.
+
+Este plugin ejecuta **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)**, un servidor de memoria de código
+abierto, en tu propio equipo. AmpUp Memory lee tus notas y las convierte en hechos con fecha: lo que hiciste,
+decidiste, compraste, planeaste y lo que te dijeron. Cuando haces una pregunta, el plugin busca en esos hechos y un
+modelo redacta la respuesta, citando cada nota que utilizó.
+
+Está pensado para las notas que la gente realmente toma:
+
+- **Diarios**: "¿Cuándo fue la última vez que me sentí tan quemado y qué me ayudó?"
+- **Reuniones y 1:1**: "¿Qué acordamos Priya y yo sobre la hoja de ruta del tercer trimestre?"
+- **Proyectos**: "¿Qué decisiones del rediseño de la web siguen pendientes?"
+- **Notas de lectura**: "¿Qué he leído este año sobre hábitos y qué proponía cada libro?"
+- **Viajes y publicaciones guardadas**: "Organiza mis 12 días en Japón con los sitios que guardé."
+- **Chats de IA guardados**: "¿Qué me sugirió el asistente el mes pasado para mi plan de carrera?"
+
+> ⭐ Si te resulta útil, [dale una estrella a AmpUp Memory en GitHub](https://github.com/A79-ai/ampup-memory). Es el
+> motor que se encarga de recordar.
+
+## Qué puedes hacer
+
+- **Ask memory** (preguntar a la memoria): una pregunta rápida, respondida a partir de tus notas, con `[[links]]` a
+  las notas que usó.
+- **Plan from memory (deep)** (planificar desde la memoria, a fondo): itinerarios, comparaciones y resúmenes. La
+  pregunta se divide en varias búsquedas para que la respuesta se apoye en muchas notas.
+- **Memory chat** (chat con la memoria): una vista de chat con historial y preguntas de seguimiento, en una pestaña o
+  en la barra lateral. Cada chat se guarda también como nota.
+- **Only this folder** (solo esta carpeta): limita una pregunta a una carpeta, como `Japan Trip/`.
+- **👍 / 👎**: valora una respuesta. AmpUp Memory aprende de tus valoraciones y le da al modelo consejos breves para
+  preguntas parecidas más adelante.
+
+### En qué se fija
+
+- **Lo que se dice de pasada.** "Hoy me compré un escritorio elevable, ¿cómo lo configuro?" se recuerda como una
+  compra, no solo como una pregunta.
+- **Los cambios con el tiempo.** Cuando un dato cambia (un trabajo nuevo, una dirección nueva, un objetivo nuevo),
+  prevalece el más reciente, y el anterior se conserva para que puedas preguntar qué cambió.
+- **Las fechas.** "El fin de semana pasado" y "hace dos semanas" se convierten en fechas reales, así que puedes
+  preguntar qué pasó en marzo o cuánto tiempo hace de algo.
+- **De quién es cada hecho.** Lo que hiciste tú, lo que dijo otra persona en una reunión y lo que un asistente solo
+  sugirió se mantienen por separado.
+- **Sugerencias a tu medida.** Los consejos parten de lo que tus notas dicen que ya tienes, haces o estás aprendiendo,
+  en lugar de recomendarte comprar algo que ya tienes.
+
+Las notas que tienen `source`, `url`, `creator` o `author` en su frontmatter se tratan como contenido guardado de
+otra persona: sus hechos tratan de los lugares y temas que cubren, no de ti.
+
+## Instalación
+
+### 1. Instala el servidor de AmpUp Memory (una sola vez)
+
+macOS o Linux:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh | sh
+```
+
+Instala `ampup-memory` en `~/.local/bin`, que es donde el plugin lo busca. Si el plugin no lo encuentra, te abre
+estos pasos. Hay otras formas de instalarlo en el
+[README de AmpUp Memory](https://github.com/A79-ai/ampup-memory#other-ways-to-install).
+
+### 2. Instala el plugin
+
+- **Desde Obsidian**: Settings → Community plugins → Browse → busca "AmpUp Memory". *(En revisión; hasta que
+  aparezca en la lista, usa BRAT.)*
+- **Con [BRAT](https://github.com/TfTHacker/obsidian42-brat)**: añade la URL de este repositorio como plugin beta.
+- **A mano**: descarga `main.js`, `manifest.json` y `styles.css` de la
+  [última versión](../../../releases/latest) en `<your vault>/.obsidian/plugins/ampup-memory/` y activa el plugin.
+
+### 3. Elige un modelo
+
+Settings → AmpUp Memory → Model:
+
+| Proveedor | Qué necesitas |
+|---|---|
+| Claude API key | Una clave de API de Anthropic |
+| OpenAI-compatible | Una clave y una URL base de OpenAI, OpenRouter, Gemini o cualquier API compatible |
+| My signed-in Claude | La herramienta de línea de comandos `claude`, con la sesión iniciada |
+
+El mismo modelo extrae los hechos de tus notas y redacta las respuestas. Puedes configurar un modelo más barato para
+la extracción: un modelo pequeño (como Claude Haiku) que lea las notas y uno grande (como Claude Opus) que responda
+es la combinación con la que hacemos las pruebas.
+
+## Qué tan bien recuerda
+
+Probamos el plugin con dos benchmarks públicos de memoria a largo plazo. Los benchmarks sirvieron para encontrar
+carencias, y cada corrección se escribió como una regla general para notas del día a día; después se comprobó con
+preguntas que nunca se miraron durante el desarrollo.
+
+**Configuración:** cada historial de chat se guarda en una bóveda como una nota por conversación, y el plugin lo lee
+exactamente igual que leería el tuyo. Claude Haiku 5.5 extrae los hechos, Claude Opus 5.5 responde y Claude Opus 5.5
+califica cada respuesta frente a la respuesta de referencia del benchmark. Medido en diciembre de 2026.
+
+### LongMemEval
+
+[LongMemEval](https://github.com/xiaowu0162/LongMemEval) (LongMemEval-S) hace preguntas sobre el historial de chat de
+una persona, de unas 50 conversaciones (unos 115.000 tokens) cada uno: hechos sueltos, hechos repartidos en varias
+conversaciones, fechas y plazos, cosas que cambiaron, preferencias y preguntas que el historial no puede responder.
+
+Con la misma muestra de 120 preguntas y los mismos modelos:
+
+| Sistema | Aciertos | Coste aprox. por pregunta |
+|---|---|---|
+| **AmpUp Memory para Obsidian** | **95.8%** (115/120) | **~$0.25** |
+| Mem0 | 95.8% (115/120) | ~$0.38 |
+| Historial completo en el prompt (sin memoria) | 96.7% (116/120) | ~$0.50 |
+
+Los tres fallan preguntas distintas: el plugin acertó 3 que Mem0 falló y falló 3 que Mem0 acertó, y frente al
+historial completo ganó 3 y perdió 4.
+
+**En preguntas que nunca se usaron durante el desarrollo** (otras 120 preguntas de LongMemEval-S, con la misma mezcla
+de tipos, leídas desde cero), el plugin obtuvo un **93.3%** (112/120):
+
+| Tipo de pregunta | Aciertos |
+|---|---|
+| Algo que dijiste en una conversación | 18/18 |
+| Algo que dijo el asistente | 20/20 |
+| Hechos que cambiaron | 22/22 |
+| Hechos repartidos en varias conversaciones | 24/27 |
+| Fechas y plazos | 20/23 |
+| Preferencias | 8/10 |
+
+### LoCoMo
+
+[LoCoMo](https://github.com/snap-research/locomo) pregunta sobre conversaciones largas entre dos personas a lo largo
+de muchos meses. En 361 preguntas que nunca se usaron durante el desarrollo, el plugin obtuvo un **95.3%** (344/361).
+
+### Sobre el coste
+
+El coste es el coste aproximado de API por pregunta a precios de lista, incluida la lectura de todo el historial. En
+LongMemEval cada pregunta trae su propio historial, así que el plugin lee unas 50 conversaciones para cada una. En una
+bóveda real, las notas se leen una vez y después solo las nuevas o modificadas, de modo que la mayoría de las
+preguntas solo pagan la respuesta. Con el historial completo en el prompt se paga todo el historial en cada pregunta,
+y ese coste crece con la bóveda.
+
+Los resultados de Mem0 y del historial completo provienen de ejecuciones internas de esos sistemas hechas por AmpUp
+con las mismas 120 preguntas y los mismos modelos, usando el propio entorno de benchmark de Mem0; todavía no se han
+publicado. Los scripts que usamos están en [`evals/`](../evals); los conjuntos de
+datos se descargan aparte.
+
+## Antes de instalar: qué hace este plugin fuera de Obsidian
+
+Obsidian pide a los plugins que lo declaren de entrada.
+
+- **Ejecuta un programa en tu equipo.** Inicia el servidor de AmpUp Memory (`ampup-memory`) y lo detiene cuando se
+  cierra Obsidian. Con "My signed-in Claude" también ejecuta la herramienta de línea de comandos `claude`.
+- **Abre puertos locales.** El servidor de memoria escucha en `127.0.0.1:8094`. Con "My signed-in Claude", un pequeño
+  puente local también escucha en `127.0.0.1:8097`. Ambos aceptan conexiones solo desde este equipo.
+- **Envía tus notas al modelo que elijas.** El texto de las notas que lee (toda la bóveda o solo las carpetas que
+  incluyas) va a tu proveedor de modelos para extraer los hechos, y los hechos relevantes se envían con cada pregunta.
+  No se envía nada a AmpUp. La telemetría y las comprobaciones de actualizaciones del propio servidor están
+  desactivadas. La primera vez que se usa, el servidor descarga ONNX Runtime desde su versión en GitHub (verificado
+  con su sha256 y guardado en `~/.ampup-memory`) para poder ordenar los resultados de búsqueda en local.
+- **Necesita una cuenta con un proveedor de modelos.** La clave de API se guarda en el archivo de ajustes de este
+  plugin dentro de tu bóveda (`.obsidian/plugins/ampup-memory/data.json`), o se lee de un archivo `.env` que le
+  indiques.
+- **Escribe archivos fuera de tus notas.** La memoria se guarda en `.ampup-memory/` dentro de tu bóveda, una carpeta
+  oculta que Obsidian no muestra, salvo que elijas otra carpeta. Los chats y las respuestas guardadas se escriben como
+  notas; se mantienen fuera de la memoria para que las respuestas antiguas no se vuelvan a leer como hechos.
+- **Solo para escritorio**, en macOS y Linux.
+
+## Ajustes que conviene conocer
+
+- **Only these folders / Excluded folders** (solo estas carpetas / carpetas excluidas): qué se envía a la memoria.
+- **Rebuild memory** (reconstruir la memoria): borra la memoria y vuelve a leer toda la bóveda (esto consume llamadas
+  al modelo).
+- **Start the server automatically** (iniciar el servidor automáticamente): desactívalo para usar un servidor de
+  AmpUp Memory que ejecutes tú. En ese modo el plugin solo hace preguntas; no envía notas.
+
+## Solución de problemas
+
+- **"Server not installed"** (servidor no instalado): ejecuta el comando de instalación de arriba y luego "Set up the
+  memory server" (configurar el servidor de memoria) desde la paleta de comandos, y haz clic en *I've installed it,
+  start*.
+- **El servidor no arrancó**: revisa `server.log` en la carpeta de la memoria (`.ampup-memory/` en tu bóveda).
+- **Las respuestas dicen que aún no hay hechos**: la extracción se ejecuta en segundo plano después de cargar las
+  notas; las bóvedas grandes tardan un rato la primera vez.
+
+## Desarrollo
+
+El plugin es un único `main.js` sin empaquetar, así que no hay paso de compilación. `scripts/harness/run.js` lo
+ejecuta fuera de Obsidian sobre una carpeta de bóveda:
+
+```sh
+node scripts/harness/run.js path/to/vault "What did I decide about the kitchen renovation?"
+```
+
+Si lo ejecutas en bucle con "My signed-in Claude" y además usas el plugin de AmpUp Memory para Claude Code, define
+`AMPUP_MEMORY_HOOKS=off` para que las llamadas de prueba no abran sesiones de memoria. Las llamadas del propio plugin
+ya lo definen.
+
+Versiones: sube `version` en `manifest.json` y `versions.json`, y luego publica una etiqueta con la misma versión
+(`0.1.1`). El flujo de publicación adjunta `main.js`, `manifest.json` y `styles.css`.
+
+## Licencia
+
+Apache 2.0, igual que [AmpUp Memory](https://github.com/A79-ai/ampup-memory).

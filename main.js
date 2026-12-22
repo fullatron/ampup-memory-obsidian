@@ -690,7 +690,7 @@ module.exports = class AmpUpMemory extends Plugin {
       : history.length ? [question, `${history[history.length - 1].q} ${question}`] : [question, ...await this.expandQueries(question, log)];
     const k = deep ? s.deepFacts : s.topFacts;
     log(`Searching memory: ${queries.length} quer${queries.length > 1 ? "ies" : "y"}, top ${k} facts each${folder ? `, only notes in ${folder}/` : ""}…`);
-    // opts.today ("2023-05-30" or a full date): answer as of that day instead of now (a question about the past, or an eval).
+    // opts.today (a date): answer as of that day instead of now, to replay a question as it would have been answered then.
     const today = opts.today ? new Date(String(opts.today).replace(/^(\d{4})\/(\d{2})\/(\d{2}).*$/, "$1-$2-$3")) : new Date();
     const now = isNaN(today) ? Date.now() : today.getTime() + 86399000;
     const res = await this.post("/search", { data: queries.map((q, i) => [i, q, k, micros(now), 1200]) });
