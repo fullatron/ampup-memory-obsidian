@@ -3,7 +3,7 @@
 const Module = require("module"), fs = require("fs"), os = require("os"), path = require("path"), http = require("http"), assert = require("assert");
 const { spawn } = require("child_process");
 class TFile { constructor(p) { this.path = p; this.extension = "md"; this.basename = path.basename(p, ".md"); this.stat = { ctime: Date.now() }; } }
-const stub = { Plugin: class {}, ItemView: class {}, PluginSettingTab: class {}, Setting: class {}, Modal: class {}, Notice: class {}, TFile, normalizePath: (p) => p, requestUrl: async () => ({ status: 503, text: "" }) };
+const stub = { Plugin: class {}, ItemView: class {}, FuzzySuggestModal: class {}, setIcon() {}, PluginSettingTab: class {}, Setting: class {}, Modal: class {}, Notice: class {}, TFile, normalizePath: (p) => p, requestUrl: async () => ({ status: 503, text: "" }) };
 const load = Module._load; Module._load = (r, ...a) => (r === "obsidian" ? stub : load(r, ...a));
 const Plugin = require("../main.js");
 const make = (o = {}) => Object.assign(Object.create(Plugin.prototype), { notes: {}, gone: [], timers: {}, chats: {}, settings: { serverUrl: "http://127.0.0.1:1", autoStart: true, excludeFolders: "templates" }, setStatus() {}, async save() {}, queue() {}, flushSoon() {} }, o);
@@ -52,6 +52,28 @@ const tests = {
     const text = '---\nchat: true\nmemory_question: "q"\n---\nanswer';
     const p = make({ app: { metadataCache: { getFileCache: () => null }, vault: { cachedRead: async () => text } } });
     assert.equal(await p._sync([new TFile("Chats/x.md")]), 0); assert(!p.wanted(new TFile("Templates/daily.md"))); assert(p.wanted(new TFile("Notes/daily.md")));
+  },
+  async "choosing no folder reads nothing, never the whole vault"() {
+    const p = make({ app: { metadataCache: { getFileCache: () => null } } }), f = new TFile("Work/a.md");
+    assert(p.wanted(f, { onlyFolders: false, includeFolders: "" })); assert(!p.wanted(f, { onlyFolders: true, includeFolders: "" }));
+    assert(p.wanted(f, { onlyFolders: true, includeFolders: "Work" })); assert(!p.wanted(new TFile("Workshop/a.md"), { onlyFolders: true, includeFolders: "Work" }));
+  },
+  async "a folder name may hold a comma"() {
+    const p = make({ app: { metadataCache: { getFileCache: () => null } } }), pick = { onlyFolders: true, includeFolders: "Work, Personal\n" };
+    assert(p.wanted(new TFile("Work, Personal/a.md"), pick)); assert(!p.wanted(new TFile("Personal/a.md"), pick));
+    assert(p.wanted(new TFile("Personal/a.md"), { onlyFolders: true, includeFolders: "Work, Personal" })); // settings from before
+  },
+  async "a folder with other files is never used for the memory"() {
+    const dir = tmp(), p = make({ findBinary: () => "x", apiKey: () => "" }); Object.assign(p.settings, { provider: "openai", storeDir: dir });
+    p.prepare(); // empty: fine
+    fs.mkdirSync(path.join(dir, "Inbox")); assert.throws(() => p.prepare(), /already holds other files/);
+    fs.writeFileSync(path.join(dir, "server.log"), ""); p.prepare(); // our own store
+  },
+  async "ready only when the server has saved the facts, not when notes are sent"() {
+    const store = tmp(), log = path.join(store, "server.log"), old = "extracted org: 9 episodes, 1 facts\n"; fs.writeFileSync(log, old);
+    const p = make({ store, child: {}, phase: "up to date", seen: new Set(["a.md"]), showStatus() {}, notes: { "a.md": {}, "b.md": {} }, reading: { offset: old.length, want: 2, notes: 2 } });
+    p.settings.setupDone = true; p.tick(); assert.equal(p.summary().text, "Reading your notes: 1 of 2");
+    fs.appendFileSync(log, "extracted org: 2 episodes, 5 facts\n"); p.tick(); assert.equal(p.reading, null); assert.equal(p.summary().text, "Ready · 2 notes remembered");
   },
 };
 (async () => {

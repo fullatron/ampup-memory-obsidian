@@ -5,7 +5,7 @@
 const fs = require("fs"), path = require("path"), { execFileSync } = require("child_process");
 const out = process.argv[2];
 const questions = JSON.parse(fs.readFileSync(path.join(out, "questions.json"), "utf8"));
-const JUDGE = process.env.JUDGE_MODEL || "sonnet";
+const JUDGE = process.env.JUDGE_MODEL || "claude-opus-5-5";
 
 // LongMemEval's get_anscheck_prompt (src/evaluation/evaluate_qa.py, MIT, Di Wu), unchanged.
 const T = {

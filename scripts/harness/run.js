@@ -8,10 +8,10 @@ class TFile { constructor(rel) { const st = fs.statSync(path.join(vault, rel)); 
 const walk = (d) => fs.readdirSync(path.join(vault, d), { withFileTypes: true }).flatMap((e) => e.name.startsWith(".") ? [] : e.isDirectory() ? walk(path.join(d, e.name)) : [new TFile(path.join(d, e.name))]);
 const fm = (t) => { const m = t.match(/^---\n([\s\S]*?)\n---/); if (!m) return null; return Object.fromEntries(m[1].split("\n").map((l) => l.split(/:\s*/)).map(([k, ...v]) => [k, v.join(":")])); };
 const obsidian = {
-  TFile, Plugin: class { constructor(app, manifest) { this.app = app; this.manifest = manifest; } addStatusBarItem() { return { setText: (t) => console.log("[status]", t) }; } addSettingTab() {} addCommand() {} addRibbonIcon() {} registerEvent() {} registerView() {}
+  TFile, Plugin: class { constructor(app, manifest) { this.app = app; this.manifest = manifest; } addStatusBarItem() { let last; return { setText: (t) => { if (t !== last) console.log("[status]", (last = t)); } }; } addSettingTab() {} addCommand() {} addRibbonIcon() {} registerEvent() {} registerView() {}
     async loadData() { try { return JSON.parse(fs.readFileSync(path.join(pdir, "data.json"))); } catch { return null; } }
     async saveData(d) { fs.writeFileSync(path.join(pdir, "data.json"), JSON.stringify(d, null, 1)); } },
-  PluginSettingTab: class {}, ItemView: class {}, Setting: class {}, Modal: class { constructor(){ this.contentEl={}; } open(){ console.log("[modal] setup opened"); } }, MarkdownRenderer: {}, normalizePath: (p) => p,
+  PluginSettingTab: class {}, ItemView: class {}, FuzzySuggestModal: class {}, setIcon() {}, Setting: class {}, Modal: class { constructor(){ this.contentEl={}; } open(){ console.log("[modal] setup opened"); } }, MarkdownRenderer: {}, normalizePath: (p) => p,
   Notice: class { constructor(m) { console.log("[notice]", m); } },
   async requestUrl(o) {
     const r = await fetch(o.url, { method: o.method || "GET", headers: Object.assign({ "content-type": o.contentType || "application/json" }, o.headers), body: o.body });
@@ -25,12 +25,13 @@ const app = {
   vault: { on() {}, getMarkdownFiles: () => walk("").filter((f) => f.extension === "md"), cachedRead: async (f) => fs.readFileSync(path.join(vault, f.path), "utf8"),
     adapter: { getBasePath: () => vault } },
   metadataCache: { getFileCache: (f) => ({ frontmatter: fm(fs.readFileSync(path.join(vault, f.path), "utf8")) }) },
-  workspace: { onLayoutReady: (cb) => (app._ready = cb), getActiveFile: () => null },
+  workspace: { on() {}, onLayoutReady: (cb) => (app._ready = cb), getActiveFile: () => null },
 };
 (async () => {
   const P = require(path.join(pdir, "main.js"));
   const p = new P(app, { dir: ".obsidian/plugins/ampup-memory" });
-  await p.onload(); await app._ready();
+  await p.onload(); p.settings.setupDone = true; // there is no setup screen here: read the whole vault unless data.json says otherwise
+  await app._ready();
   // WAIT_EXTRACTED: wait (up to that many minutes) until the server reports every loaded note extracted.
   if (process.env.WAIT_EXTRACTED) {
     const log = path.join(p.store, "server.log"), want = Object.values(p.notes).reduce((n, x) => n + (x.episodes || [x.episode]).length, 0), end = Date.now() + 60000 * Number(process.env.WAIT_EXTRACTED);

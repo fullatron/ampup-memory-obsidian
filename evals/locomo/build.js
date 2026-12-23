@@ -29,7 +29,7 @@ const turnText = (t) => {
 const shuffle = (a, seed) => { let s = seed; const r = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-const settings = { claudeModel: process.env.CLAUDE_MODEL || "opus", claudeExtractModel: process.env.EXTRACT_MODEL || "haiku",
+const settings = { claudeModel: process.env.CLAUDE_MODEL || "claude-opus-5-5", claudeExtractModel: process.env.EXTRACT_MODEL || "claude-haiku-5-5",
   extractParallel: Number(process.env.PARALLEL || 3), ...(process.env.BINARY ? { binaryPath: process.env.BINARY } : {}) };
 const questions = [];
 const excluded = new Set(process.env.EXCLUDE ? JSON.parse(fs.readFileSync(process.env.EXCLUDE, "utf8")).map((q) => q.id) : []);

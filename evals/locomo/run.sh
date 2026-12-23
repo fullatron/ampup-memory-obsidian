@@ -1,5 +1,5 @@
 #!/bin/sh
-export AMPUP_MEMORY_HOOKS=off # no AmpUp Memory sessions or advice for eval calls (they hit staging)
+export AMPUP_MEMORY_HOOKS=off # no AmpUp Memory sessions or advice for eval calls
 # Runs each LoCoMo vault in <out>/questions.json through the plugin outside Obsidian, one vault (one memory server) at
 # a time: waits for its extraction, asks its questions on that server, stops it, then grades and prints the score.
 # Safe to stop and start again: answered questions are skipped.

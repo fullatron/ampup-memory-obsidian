@@ -1,7 +1,7 @@
 // AmpUp Memory for Obsidian.
 // Notes are sent to a local AmpUp Memory server, which turns them into dated facts with an
 // OpenAI-compatible model. "Ask memory" searches those facts and answers with the same model.
-const { Plugin, ItemView, PluginSettingTab, Setting, Modal, Notice, requestUrl, MarkdownRenderer, TFile, normalizePath } = require("obsidian");
+const { Plugin, ItemView, PluginSettingTab, Setting, Modal, Notice, requestUrl, MarkdownRenderer, FuzzySuggestModal, setIcon, TFile, normalizePath } = require("obsidian");
 
 const CHAT_VIEW = "ampup-memory-chat";
 const DEFAULTS = {
@@ -33,7 +33,10 @@ const DEFAULTS = {
   storeDir: "",
   extractParallel: 2,
   // What to send.
-  includeFolders: "", // comma-separated; when set, only notes under these folders are sent
+  chatListClosed: false, // the list of chats beside the conversation is folded away
+  setupDone: false, // nothing is read until you have chosen what to remember and pressed Start
+  onlyFolders: false, // false: the whole vault; true: only includeFolders, even when none is chosen
+  includeFolders: "", // one per line, as folder names can hold commas (older settings: comma-separated)
   excludeFolders: ".obsidian, templates",
   topFacts: 200, // facts per answer: enough that a question spanning many notes finds all of them
   // Deep questions (plans, itineraries, comparisons, summaries over many notes).
@@ -130,6 +133,8 @@ const pick = (fm, keys) => { for (const k of keys) if (fm && fm[k] != null && St
 const REPO_URL = "https://github.com/A79-ai/ampup-memory";
 const INSTALL_CMD = "curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh | sh";
 class MissingServer extends Error {}
+const split = (v) => (v || "").split(String(v).includes("\n") ? "\n" : ",").map((x) => x.trim().replace(/^\/+|\/+$/g, "")).filter(Boolean);
+const count = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 const micros = (ms) => Math.round(ms) * 1000;
 const val = (h) => (typeof h.value === "string" ? h.value : JSON.stringify(h.value));
@@ -164,6 +169,13 @@ module.exports = class AmpUpMemory extends Plugin {
   async onload() {
     const saved = (await this.loadData()) || {};
     this.settings = Object.assign({}, DEFAULTS, saved.settings);
+    // Settings from before the setup screen: already set up, and a folder list meant only those folders.
+    if (saved.settings && saved.settings.setupDone == null) Object.assign(this.settings, { setupDone: true, onlyFolders: !!split(this.settings.includeFolders).length });
+    // Notes sent but not yet turned into facts: {offset: where in server.log to count from, want: note parts, notes}.
+    this.reading = saved.reading === undefined && Object.keys(saved.notes || {}).length
+      ? { offset: 0, want: Object.values(saved.notes).reduce((n, x) => n + (x.episodes || [1]).length, 0), notes: Object.keys(saved.notes).length } : saved.reading || null;
+    this.seen = new Set(); // notes the model has read since the server started
+    this.ticker = setInterval(() => this.tick(), 3000);
     this.notes = saved.notes || {}; // path -> {hash, episode}
     this.schemaSet = saved.schemaSet || false;
     this.gone = saved.gone || []; // sources of deleted or changed notes, still to be erased from the memory
@@ -190,16 +202,26 @@ module.exports = class AmpUpMemory extends Plugin {
     this.registerEvent(this.app.vault.on("delete", (f) => { this.drop(f.path); this.flushSoon(); }));
     this.registerEvent(this.app.vault.on("rename", (f, old) => this.renamed(f, old)));
 
-    this.app.workspace.onLayoutReady(() => this.restart());
+    // Quitting Obsidian doesn't unload plugins, so without this the server would be left running on its own.
+    this.registerEvent(this.app.workspace.on("quit", () => { if (this.child) this.child.kill("SIGTERM"); }));
+
+    this.app.workspace.onLayoutReady(() => {
+      if (this.settings.setupDone) return this.restart();
+      this.setStatus("not set up yet");
+      if (!this.settings.welcomed) { this.settings.welcomed = true; this.save(); this.openChat(); } // once; then the brain icon opens it
+    });
   }
 
   // Start (or restart) the server and send the vault. A missing server opens the setup steps instead of an error.
   async restart() {
+    if (!this.settings.setupDone) { this.openChat(); return false; }
+    this.problem = "";
     try {
       if (this.child) await this.stopServer();
       if (this.bridge) { this.bridge.close(); this.bridge = null; }
       await this.ensureServer(); await this.syncAll(false); return true;
     } catch (e) {
+      this.problem = e.message;
       this.setStatus(e instanceof MissingServer ? "server not installed" : "offline");
       if (e instanceof MissingServer) new SetupModal(this).open();
       else { new Notice("AmpUp Memory: " + e.message, 10000); console.error(e); }
@@ -216,7 +238,7 @@ module.exports = class AmpUpMemory extends Plugin {
       this.prepare(); await this.stopLeftover(); await this.stopServer();
       const fs = require("fs"), path = require("path");
       for (const f of ["warehouse", "embeddings", "index", "inbox", "catalog.json", "schema.json", "server.pid", ".lock"]) fs.rmSync(path.join(this.store, f), { recursive: true, force: true });
-      this.notes = {}; this.gone = []; this.schemaSet = false; await this.save();
+      this.notes = {}; this.gone = []; this.reading = null; this.seen.clear(); this.schemaSet = false; await this.save();
     } catch (e) { new Notice("AmpUp Memory: couldn't rebuild: " + e.message, 10000); return; }
     if (await this.restart()) new Notice("AmpUp Memory: rebuilding from your notes");
   }
@@ -236,13 +258,58 @@ module.exports = class AmpUpMemory extends Plugin {
   }
 
   onunload() {
-    Object.values(this.timers).forEach(clearTimeout); clearTimeout(this.flushTimer);
+    Object.values(this.timers).forEach(clearTimeout); clearTimeout(this.flushTimer); clearInterval(this.ticker);
     if (this.bridge) { this.bridge.close(); this.bridge = null; }
     if (this.child) { const c = this.child; this.child = null; c.kill("SIGTERM"); }
   }
 
-  async save() { await this.saveData({ settings: this.settings, notes: this.notes, schemaSet: this.schemaSet, gone: this.gone, chats: this.chats }); }
-  setStatus(s) { this.status.setText(`AmpUp: ${Object.keys(this.notes).length} notes · ${s}`); }
+  async save() { await this.saveData({ settings: this.settings, notes: this.notes, schemaSet: this.schemaSet, gone: this.gone, reading: this.reading, chats: this.chats }); }
+  setStatus(s) { this.phase = s; this.showStatus(); }
+  showStatus() { this.status.setText("AmpUp: " + this.summary().text); }
+
+  // What is going on, in words for the chat, the settings and the status bar. "Ready" means the facts are there, not
+  // just that the notes were sent.
+  summary() {
+    const n = Object.keys(this.notes).length, ph = this.phase || "starting";
+    if (!this.settings.setupDone) return { kind: "setup", text: "Not set up yet" };
+    if (this.problem) return { kind: "error", text: this.problem };
+    if (/^(server stopped|sync failed)/.test(ph)) return { kind: "error", text: ph[0].toUpperCase() + ph.slice(1) };
+    if (this.reading && !/^(starting|creating|sending|restarting)/.test(ph)) {
+      const { done, of } = this.progress();
+      return this.readError ? { kind: "error", text: `Reading is stuck at ${done} of ${of}: ${this.readError}` } : { kind: "busy", text: `Reading your notes: ${done} of ${of}`, done, of };
+    }
+    if (/^(up to date|connected|extracting)/.test(ph)) return n ? { kind: "ready", text: `Ready · ${count(n, "note")} remembered` } : { kind: "ready", text: "Ready, but no notes chosen yet" };
+    return { kind: "busy", text: ph[0].toUpperCase() + ph.slice(1) + "…" };
+  }
+
+  // The server logs each finished round of notes; between rounds, count the notes that went through the bridge.
+  saved() {
+    try {
+      const fs = require("fs"), fd = fs.openSync(require("path").join(this.store, "server.log"), "r");
+      try {
+        const size = fs.fstatSync(fd).size, from = Math.min(this.reading.offset, size), b = Buffer.alloc(size - from);
+        fs.readSync(fd, b, 0, b.length, from);
+        return [...b.toString("utf8").matchAll(/extracted org: (\d+) episodes/g)].reduce((t, m) => t + Number(m[1]), 0);
+      } finally { fs.closeSync(fd); }
+    } catch { return 0; }
+  }
+  progress() {
+    const r = this.reading, share = Math.floor((this.saved() / r.want) * r.notes);
+    return { done: Math.min(Math.max(share, this.seen.size), r.notes), of: r.notes };
+  }
+  tick() {
+    if (this.reading && this.child) {
+      const saved = this.saved();
+      if (saved !== this.lastSaved) { this.lastSaved = saved; this.moved = Date.now(); }
+      // A note edited before it was read is replaced, so its first version never finishes: stop waiting once all is quiet.
+      const quiet = saved > 0 && !this.calls && !this.readError && Date.now() - (this.moved || Date.now()) > 5 * 60000;
+      if (saved >= this.reading.want || quiet) {
+        if (this.reading.notes > 5) new Notice(`AmpUp Memory: finished reading ${this.reading.notes} notes. Ask away.`);
+        this.reading = null; this.seen.clear(); this.lastSaved = null; this.save();
+      }
+    }
+    this.showStatus();
+  }
 
   // ---------- the server ----------
   // The plugin owns a local AmpUp Memory server. New and changed notes are loaded while it is briefly stopped
@@ -275,12 +342,17 @@ module.exports = class AmpUpMemory extends Plugin {
     if (s.provider === "claude-code") this.claudeBin(); // fail early, with a clear message, when Claude Code isn't there
     if (!s.storeDir && typeof this.app.vault.adapter.getBasePath !== "function") throw new Error("set a memory folder in the plugin's settings");
     this.store = (s.storeDir || "").replace(/^~/, require("os").homedir()) || path.join(this.app.vault.adapter.getBasePath(), ".ampup-memory");
+    // Syncing and rebuilding delete folders such as "inbox" and "index" in here, so never use a folder that holds other things.
+    let there = []; try { there = require("fs").readdirSync(this.store).filter((f) => f !== ".DS_Store"); } catch {}
+    if (there.length && !there.includes("server.log") && !there.includes("catalog.json"))
+      throw new Error(`the memory folder ${this.store} already holds other files; choose an empty or new folder in the plugin's settings`);
     const env = Object.assign({}, process.env);
     // Never touch a team memory configured in the user's environment.
     for (const k of Object.keys(env)) if (/^(AMPUP_MEMORY_|MEMSTORE_)/.test(k)) delete env[k];
     Object.assign(env, {
       AMPUP_MEMORY_AUTOSTART: "0", AMPUP_MEMORY_CLIENT_UPDATE: "off", AMPUP_MEMORY_TELEMETRY: "off",
       AMPUP_MEMORY_EMBED: "local", AMPUP_MEMORY_COMPILE: "off", AMPUP_MEMORY_JUDGE: "off",
+      AMPUP_MEMORY_EXTRACT_GOAL_BLIND: "1", // read notes for facts: from v0.2.47 the server doesn't unless told to
       AMPUP_MEMORY_EXTRACT_SESSIONS: "off", // questions and answers teach advice, but are never read back as facts
       AMPUP_MEMORY_LLM_MODEL: s.extractModel || s.llmModel,
       AMPUP_MEMORY_EXTRACT_PARALLEL: String(s.extractParallel), AMPUP_MEMORY_MODEL_TIMEOUT_SECS: "900",
@@ -393,17 +465,18 @@ module.exports = class AmpUpMemory extends Plugin {
   }
 
   // ---------- notes -> episodes ----------
-  wanted(f) {
+  wanted(f, choice = this.settings) {
     if (!(f instanceof TFile) || f.extension !== "md") return false;
     // Answers saved from the memory are its own output, not sources: reading them back would echo old answers as facts.
     const fm = this.app.metadataCache.getFileCache(f)?.frontmatter;
     if (fm && fm.memory_question != null) return false;
-    const list = (v) => (v || "").split(",").map((x) => x.trim().replace(/^\/+|\/+$/g, "")).filter(Boolean);
-    const under = (d) => f.path === d || f.path.startsWith(d + "/");
-    const inc = list(this.settings.includeFolders);
-    if (inc.length && !inc.some(under)) return false;
+    if (!this.inFolders(f.path, choice)) return false;
     const low = f.path.toLowerCase(); // "templates" also covers "Templates"
-    return !list(this.settings.excludeFolders).some((d) => low === d.toLowerCase() || low.startsWith(d.toLowerCase() + "/"));
+    return !split(this.settings.excludeFolders).some((d) => low === d.toLowerCase() || low.startsWith(d.toLowerCase() + "/"));
+  }
+
+  inFolders(path, { onlyFolders, includeFolders }) {
+    return !onlyFolders || split(includeFolders).some((d) => path === d || path.startsWith(d + "/"));
   }
 
   dateOf(f) {
@@ -431,6 +504,7 @@ module.exports = class AmpUpMemory extends Plugin {
   }
 
   async syncAll(loud) {
+    if (!this.settings.setupDone) { this.openChat(); return; }
     const files = this.app.vault.getMarkdownFiles().filter((f) => this.wanted(f));
     for (const p of Object.keys(this.notes)) if (!files.some((f) => f.path === p)) this.drop(p);
     const n = await this.syncFiles(files);
@@ -466,14 +540,17 @@ module.exports = class AmpUpMemory extends Plugin {
     await this.save(); // if anything below fails, the next sync picks up from here
     await this.eraseGone();
     if (!batch.length) { this.setStatus("up to date"); return 0; }
-    this.setStatus(`loading ${batch.length}`);
+    this.setStatus(`sending ${count(batch.length, "note")}`);
     const dir = path.join(this.store, "inbox");
     fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, "episodes.jsonl"), batch.flatMap((b) => b.eps.map((e) => JSON.stringify(e))).join("\n") + "\n");
     await this.stopServer();
+    let offset = 0; try { offset = fs.statSync(path.join(this.store, "server.log")).size; } catch {}
     try { await this.cli(["load", dir]); }
     finally { await this.startServer(); }
     batch.forEach((b) => (this.notes[b.path] = { hash: b.h, src: b.src, episode: b.eps[0].episode_id, episodes: b.eps.map((e) => e.episode_id) }));
+    this.reading = this.reading || { offset, want: 0, notes: 0 };
+    this.reading.want += batch.reduce((n, b) => n + b.eps.length, 0); this.reading.notes += batch.length; this.moved = Date.now();
     await this.save();
     this.setStatus("extracting in background");
     return batch.length;
@@ -571,6 +648,7 @@ module.exports = class AmpUpMemory extends Plugin {
         const mu = j.modelUsage || {}, m = Object.keys(mu)[0];
         res({ text: String(j.result || "").trim(), model: m || model, input: j.usage?.input_tokens, output: j.usage?.output_tokens });
       });
+      c.stdin.on("error", () => {}); // it quit before reading the prompt: "close" reports why
       c.stdin.end(prompt);
     });
   }
@@ -604,7 +682,12 @@ module.exports = class AmpUpMemory extends Plugin {
           let prompt = convo.length === 1 ? flat(convo[0].content) : convo.map((m) => `${m.role === "assistant" ? "Assistant" : "User"}: ${flat(m.content)}`).join("\n\n");
           if (b.response_format && b.response_format.type !== "text")
             prompt += "\n\nReply with JSON only" + (b.response_format.json_schema ? " matching this schema: " + JSON.stringify(b.response_format.json_schema.schema || b.response_format.json_schema) : "") + ". No prose, no code fences.";
-          const r = await this.runClaude(system || null, prompt, { model: this.settings.claudeExtractModel || this.settings.claudeModel, timeoutMs: 600000 });
+          const note = prompt.match(/Note "([^"\n]+)" in my Obsidian vault/)?.[1];
+          this.calls = (this.calls || 0) + 1;
+          let r; try { r = await this.runClaude(system || null, prompt, { model: this.settings.claudeExtractModel || this.settings.claudeModel, timeoutMs: 600000 }); this.readError = ""; }
+          catch (e) { this.readError = String(e.message || e).slice(0, 160); throw e; }
+          finally { this.calls--; this.moved = Date.now(); }
+          if (note && this.reading && this.notes[note]) this.seen.add(note);
           let text = r.text; const fence = text.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/); if (fence) text = fence[1];
           send(200, { id: "cc-" + Date.now(), object: "chat.completion", created: Math.floor(Date.now() / 1000), model: r.model,
             choices: [{ index: 0, message: { role: "assistant", content: text }, finish_reason: "stop" }],
@@ -702,6 +785,8 @@ module.exports = class AmpUpMemory extends Plugin {
       return [question, ...arr.filter((q) => typeof q === "string" && q.trim()).slice(0, n)];
     } catch (e) { log("Couldn't split the question (" + e.message + "); searching it as one"); return [question]; }
   }
+
+  openSettings() { this.app.setting.open(); this.app.setting.openTabById(this.manifest.id); }
 
   async openChat(where = "tab") {
     let leaf = this.app.workspace.getLeavesOfType(CHAT_VIEW)[0];
@@ -839,8 +924,10 @@ module.exports = class AmpUpMemory extends Plugin {
         "A value my notes state outright (a count, a price, a date) is the answer; give a planned or likely change to it only as a caveat " +
         "after it, never in its place. When I ask how often, list each dated occurrence and give the usual gap between them. When I ask what " +
         "two people, projects or notes have in common, set what each one's facts say side by side and name what appears in both. " + "Say the memory doesn't hold the answer only when nothing in it points to one.";
+    const layout = " Lay the answer out for easy reading: the answer first, short paragraphs, a list when there are several items, and a table only to " +
+      "compare numbers or short values. When an item is itself a note, let its [[note]] link be the item's name; put every other link at the end of the sentence it supports.";
     const prompt = `Below are facts and excerpts remembered from my Obsidian notes${folder ? ` in ${folder}/` : ""}. ` +
-      "Notes I saved from other people (reels, articles, clips) describe places and topics; they are not things I did. " + how + "\n\n" +
+      "Notes I saved from other people (reels, articles, clips) describe places and topics; they are not things I did. " + how + layout + "\n\n" +
       (advice ? "Advice learned from my earlier questions (follow it unless the facts contradict it):\n" + advice + "\n\n" : "") +
       "Memory:\n\nFacts:\n" + (facts.join("\n") || "(none)") +
       "\n\nExcerpts:\n\n" + excerpts.join("\n\n") + (fullNote ? "\n\n" + fullNote : "") +
@@ -853,6 +940,87 @@ module.exports = class AmpUpMemory extends Plugin {
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Every folder of the vault with how many notes it holds, subfolders included.
+function folderCounts(app, keep) {
+  const n = {};
+  for (const f of app.vault.getMarkdownFiles()) {
+    if (keep && !keep(f)) continue;
+    const parts = f.path.split("/").slice(0, -1);
+    parts.forEach((_, i) => { const d = parts.slice(0, i + 1).join("/"); n[d] = (n[d] || 0) + 1; });
+  }
+  return n;
+}
+
+class FolderModal extends FuzzySuggestModal {
+  constructor(app, items, placeholder, done) { super(app); this.items = items; this.done = done; this.setPlaceholder(placeholder); }
+  getItems() { return this.items; }
+  getItemText(i) { return i.label; }
+  onChooseItem(i) { this.done(i.path); }
+}
+
+// The "where to look" button of a question: all remembered notes, or one folder of them.
+function folderButton(parent, plugin, value) {
+  const b = parent.createEl("button", { cls: "amc-chip", attr: { "aria-label": "Choose which notes to search" } });
+  const set = (v) => { b.value = v; b.setText(`Search in: ${v ? v.split("/").pop() : "all notes"} ▾`); b.title = v || "All remembered notes"; };
+  b.type = "button"; set(value || "");
+  b.onclick = () => {
+    const n = folderCounts(plugin.app, (f) => plugin.notes[f.path]);
+    new FolderModal(plugin.app, [{ path: "", label: `All remembered notes (${Object.keys(plugin.notes).length})` },
+      ...Object.keys(n).sort().map((d) => ({ path: d, label: `${d} (${n[d]})` }))], "Search only in this folder…", set).open();
+  };
+  return { get value() { return b.value; }, set value(v) { set(v); } };
+}
+
+// Choose what to remember: the whole vault, or ticked folders. Changes a draft only; `changed` runs after each change.
+function folderChooser(el, plugin, draft, changed) {
+  const box = el.createDiv("ampup-folders");
+  const draw = () => {
+    box.empty();
+    const readable = (f) => plugin.wanted(f, { onlyFolders: false }), all = folderCounts(plugin.app, readable), chosen = split(draft.includeFolders);
+    const set = (list) => { draft.includeFolders = list.map((d) => d + "\n").join(""); draw(); changed(); };
+    const radio = (label, desc, only) => {
+      const l = box.createEl("label", { cls: "ampup-row" }), i = l.createEl("input", { type: "radio" });
+      i.checked = !!draft.onlyFolders === only; i.onchange = () => { draft.onlyFolders = only; draw(); changed(); };
+      const t = l.createDiv(); t.createDiv({ text: label }); t.createDiv({ cls: "amc-muted", text: desc });
+    };
+    radio("Everything in this vault", `${count(plugin.app.vault.getMarkdownFiles().filter(readable).length, "note")}. Saved chats and anything under "Leave out" in Advanced settings are skipped`, false);
+    radio("Only folders I choose", "New notes in these folders are remembered too", true);
+    if (!draft.onlyFolders) return;
+    const list = box.createDiv("ampup-ticks");
+    const rows = [...new Set([...Object.keys(all).filter((d) => !d.includes("/")), ...chosen])].sort();
+    for (const d of rows) {
+      const l = list.createEl("label", { cls: "ampup-row" }), i = l.createEl("input", { type: "checkbox" });
+      const parent = chosen.find((c) => d.startsWith(c + "/"));
+      i.checked = chosen.includes(d) || !!parent; i.disabled = !!parent && !chosen.includes(d);
+      i.onchange = () => set(i.checked ? [...chosen, d] : chosen.filter((c) => c !== d));
+      l.createSpan({ text: d }); l.createSpan({ cls: "amc-muted", text: all[d] ? count(all[d], "note") : "folder not found" });
+    }
+    if (!rows.length) list.createDiv({ cls: "amc-muted", text: "This vault has no folders yet." });
+    const deeper = Object.keys(all).filter((d) => d.includes("/") && !chosen.includes(d)).sort();
+    if (deeper.length) list.createEl("button", { text: "Choose a folder inside a folder…" }).onclick = () =>
+      new FolderModal(plugin.app, deeper.map((d) => ({ path: d, label: `${d} (${all[d]})` })), "Remember this folder…", (d) => set([...chosen, d])).open();
+  };
+  draw();
+}
+
+function iconButton(parent, icon, label, act) {
+  const b = parent.createEl("button", { cls: "amc-icon", attr: { "aria-label": label } });
+  b.type = "button"; setIcon(b, icon); b.onclick = act; return b;
+}
+
+// Links to notes: one that opens a line, list item or table cell is that item's name and stays as it is; the others are
+// sources, and become small tags so they don't drown the sentence they back.
+function tidyLinks(md) {
+  for (const a of md.querySelectorAll("a.internal-link")) {
+    const name = (a.getAttribute("data-href") || "").split("#")[0].split("/").pop().replace(/\.md$/, "");
+    if (a.textContent.includes("/")) a.textContent = name;
+    const block = a.closest("li, td, th, p, h1, h2, h3, h4") || md, r = document.createRange();
+    r.setStart(block, 0); r.setEndBefore(a);
+    if (!r.toString().trim()) continue;
+    a.classList.add("amc-cite"); a.title = name; a.textContent = name;
+  }
+}
+
 class AskModal extends Modal {
   constructor(plugin, opts = {}) { super(plugin.app); this.plugin = plugin; this.opts = opts; }
   onOpen() {
@@ -861,9 +1029,8 @@ class AskModal extends Modal {
     contentEl.addClass("ampup-ask");
     const input = contentEl.createEl("textarea", { cls: "ampup-ask-input", attr: { rows: 3, placeholder: this.opts.deep ? "Summarise where this project stands and what is still open" : "What did I decide about this last month?" } });
     const opts = contentEl.createDiv("ampup-ask-opts");
-    const folderIn = opts.createEl("input", { type: "text", cls: "ampup-ask-folder", attr: { placeholder: "Only notes in folder (optional)" } });
-    folderIn.value = this.opts.folder || "";
-    const deepLbl = opts.createEl("label"); const deepIn = deepLbl.createEl("input", { type: "checkbox" }); deepLbl.appendText(" Deep (plans, many notes)");
+    const folderIn = folderButton(opts, this.plugin, this.opts.folder);
+    const deepLbl = opts.createEl("label"); const deepIn = deepLbl.createEl("input", { type: "checkbox" }); deepLbl.appendText(" Search deeper (slower; for plans and summaries)");
     deepIn.checked = !!this.opts.deep;
     const btn = contentEl.createEl("button", { text: "Ask", cls: "mod-cta" });
     const out = contentEl.createDiv("ampup-ask-out");
@@ -918,14 +1085,64 @@ class ChatView extends ItemView {
   getViewType() { return CHAT_VIEW; }
   getDisplayText() { return "Memory chat"; }
   getIcon() { return "brain"; }
-  async onOpen() { this.render(); }
+  async onOpen() { this.render(); this.registerInterval(window.setInterval(() => this.showStatus(), 1500)); }
+
+  // The line at the top right. Clicking it opens the settings.
+  showStatus() {
+    if (!this.pill) return;
+    const s = this.plugin.summary();
+    if (s.kind !== "setup" && this.settingUp) { this.settingUp = false; return this.render(); }
+    this.pill.className = `amc-pill is-${s.kind}`; this.pill.setText(s.text); this.pill.title = s.text;
+    if (this.gear) { this.pill.toggle(s.kind !== "ready"); this.gear.setAttribute("aria-label", `Settings · ${s.text}`); } // all is well: say nothing
+    if (!this.note) return;
+    this.note.toggle(s.kind === "busy" || s.kind === "error"); this.note.className = `amc-note is-${s.kind}`;
+    this.noteText.setText(s.kind === "error" ? s.text : s.of ? `${s.text}. You can ask now, but answers may miss things until this is done.` : s.text);
+    this.bar.toggle(!!s.of); if (s.of) { this.bar.max = s.of; this.bar.value = s.done; }
+    this.fix.toggle(s.kind === "error");
+  }
+
+  // First run: what is needed, what to remember, start. Nothing is read or sent before Start.
+  setup(root) {
+    const pl = this.plugin, s = pl.settings, draft = { onlyFolders: s.onlyFolders, includeFolders: s.includeFolders };
+    const w = root.createDiv("ampup-first"); w.createEl("h2", { text: "Set up AmpUp Memory" });
+    w.createEl("p", { cls: "amc-muted", text: "It reads the notes you choose, remembers what they say, and answers your questions with links to them." });
+    const step = (n, title) => { const d = w.createDiv("ampup-step"); d.createEl("h3", { text: `${n}. ${title}` }); return d; };
+    const need = step(1, "Check what it needs"), checks = need.createDiv();
+    const look = () => {
+      checks.empty(); let ok = true;
+      const line = (good, text, label, act) => {
+        const r = checks.createDiv("ampup-row"); r.createSpan({ cls: good ? "ampup-ok" : "ampup-bad", text: good ? "✓" : "✗" }); r.createDiv({ cls: "ampup-grow", text });
+        if (!good) { ok = false; r.createEl("button", { text: label }).onclick = act; }
+      };
+      let e = ""; try { pl.findBinary(); } catch (x) { e = x.message; }
+      line(!e, e ? "The memory server isn't installed. It runs on this computer." : "Memory server installed", "How to install", () => new SetupModal(pl).open());
+      if (s.provider === "claude-code") {
+        e = ""; try { pl.claudeBin(); } catch (x) { e = x.message; }
+        line(!e, e ? "Claude Code isn't installed. Install it and sign in, or use an API key." : "Claude Code installed. It uses your Claude account, so no key is needed.", "Use an API key", () => pl.openSettings());
+      } else line(!!pl.apiKey(), pl.apiKey() ? "API key found" : "No API key yet", "Add a key", () => pl.openSettings());
+      return ok;
+    };
+    const again = need.createEl("button", { text: "Check again" });
+    const what = step(2, "Choose what to remember");
+    const go = step(3, "Start"), say = go.createEl("p", { cls: "amc-muted" }), start = go.createEl("button", { cls: "mod-cta" });
+    const refresh = () => {
+      const ok = look(), n = pl.app.vault.getMarkdownFiles().filter((f) => pl.wanted(f, draft)).length;
+      again.toggle(!ok); start.disabled = !ok || !n; start.setText(n ? `Start reading ${count(n, "note")}` : "Start");
+      say.setText(!n ? "Choose at least one folder that has notes." : "The text of these notes goes to the model you chose; the memory itself stays on this computer. Edits are picked up by themselves.");
+    };
+    again.onclick = refresh; folderChooser(what, pl, draft, refresh); refresh();
+    start.onclick = async () => { Object.assign(s, draft, { setupDone: true }); pl.setStatus("starting"); await pl.save(); this.render(); pl.restart(); };
+  }
   async onClose() { if (this.pending) { this.plugin.endSession(...this.pending, null); this.pending = null; } }
   get chat() { return this.chatId ? this.plugin.chats[this.chatId] : null; }
 
   render() {
-    const root = this.contentEl; root.empty(); root.addClass("amc");
+    const root = this.contentEl; root.empty(); root.addClass("amc"); this.note = this.pill = null;
+    this.settingUp = !this.plugin.settings.setupDone;
+    if (this.settingUp) { this.pill = root.createSpan(); this.pill.hide(); this.setup(root); return; }
+    root.toggleClass("is-list-closed", !!this.plugin.settings.chatListClosed); root.removeClass("is-list-over");
     const side = root.createDiv("amc-side");
-    const newBtn = side.createEl("button", { cls: "amc-new", text: "+  New chat" });
+    const newBtn = side.createEl("button", { cls: "amc-new", text: "New chat" }); setIcon(newBtn.createSpan({ cls: "amc-new-icon" }), "plus"); newBtn.prepend(newBtn.lastChild);
     newBtn.onclick = () => { this.chatId = null; this.render(); };
     const list = side.createDiv("amc-list");
     const chats = Object.entries(this.plugin.chats).sort((a, b) => (b[1].updated || 0) - (a[1].updated || 0));
@@ -933,7 +1150,7 @@ class ChatView extends ItemView {
     for (const [id, c] of chats) {
       const it = list.createDiv({ cls: "amc-item" + (id === this.chatId ? " is-active" : "") });
       it.createDiv({ cls: "amc-item-title", text: c.title });
-      it.createDiv({ cls: "amc-item-date", text: `${new Date(c.updated || Number(id)).toLocaleDateString()} · ${c.turns.length} msg` });
+      it.title = `${c.title}\n${new Date(c.updated || Number(id)).toLocaleDateString()}`;
       it.onclick = () => { this.chatId = id; this.render(); };
       const del = it.createEl("span", { cls: "amc-item-del", text: "×", attr: { "aria-label": "Remove from history (note stays)" } });
       del.onclick = async (e) => { e.stopPropagation(); delete this.plugin.chats[id]; if (this.chatId === id) this.chatId = null; await this.plugin.save(); this.render(); };
@@ -941,11 +1158,24 @@ class ChatView extends ItemView {
 
     const main = root.createDiv("amc-main");
     const top = main.createDiv("amc-top");
+    // In a narrow pane the list is closed to begin with and opens over the conversation.
+    const open = () => (root.clientWidth < 700 ? root.hasClass("is-list-over") : !root.hasClass("is-list-closed"));
+    const label = () => { fold.setAttribute("aria-label", open() ? "Hide the chat list" : "Show the chat list"); fold.setAttribute("aria-expanded", String(open())); };
+    const fold = iconButton(top, "panel-left", "", async () => {
+      if (root.clientWidth < 700) root.toggleClass("is-list-over", !root.hasClass("is-list-over"));
+      else { const s = this.plugin.settings; s.chatListClosed = !s.chatListClosed; root.toggleClass("is-list-closed", s.chatListClosed); await this.plugin.save(); }
+      label();
+    });
+    label();
+    iconButton(top, "square-pen", "New chat", () => { this.chatId = null; this.render(); }).addClass("amc-new-top");
     top.createDiv({ cls: "amc-top-title", text: this.chat?.title || "New chat" });
     if (this.chat?.file) {
-      const o = top.createEl("button", { cls: "amc-ghost", text: "Open as note" });
-      o.onclick = () => { const f = this.app.vault.getAbstractFileByPath(this.chat.file); if (f instanceof TFile) this.app.workspace.getLeaf("tab").openFile(f); };
+      iconButton(top, "file-text", "Open this chat as a note", () => { const f = this.app.vault.getAbstractFileByPath(this.chat.file); if (f instanceof TFile) this.app.workspace.getLeaf("tab").openFile(f); });
     }
+    this.pill = top.createEl("button"); this.pill.onclick = () => this.plugin.openSettings();
+    this.gear = iconButton(top, "settings", "Settings", () => this.plugin.openSettings());
+    this.note = main.createDiv(); this.noteText = this.note.createDiv("ampup-grow"); this.bar = this.note.createEl("progress");
+    this.fix = this.note.createEl("button", { text: "Try again" }); this.fix.onclick = () => { this.plugin.readError = ""; this.plugin.restart(); };
     this.scroller = main.createDiv("amc-scroll");
     this.msgs = this.scroller.createDiv("amc-msgs");
     if (this.chat) for (const t of this.chat.turns) { this.userMsg(t.q); this.answerMsg(t, this.msgs.createDiv("amc-bot")); }
@@ -953,20 +1183,17 @@ class ChatView extends ItemView {
 
     const comp = main.createDiv("amc-comp");
     const box = comp.createDiv("amc-box");
-    this.input = box.createEl("textarea", { attr: { rows: 1, placeholder: "Ask your notes… (Enter to send, Shift+Enter for a new line)" } });
+    this.input = box.createEl("textarea", { attr: { rows: 1, placeholder: this.chat ? "Ask a follow-up…" : "Ask your notes…" } });
     const grow = () => { this.input.style.height = "auto"; this.input.style.height = Math.min(this.input.scrollHeight, 220) + "px"; };
     this.input.addEventListener("input", grow);
     this.input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); this.send(); } });
     const bar = box.createDiv("amc-bar");
-    const fw = bar.createDiv("amc-chip"); fw.createSpan({ text: "📁" });
-    this.folderIn = fw.createEl("input", { type: "text", attr: { placeholder: "all notes" } });
-    this.folderIn.value = this.chat?.folder ?? (this.plugin.settings.includeFolders || "").split(",")[0].trim();
-    const dl = bar.createEl("label", { cls: "amc-chip" }); this.deepIn = dl.createEl("input", { type: "checkbox" }); dl.appendText("Deep · plans");
+    this.folderIn = folderButton(bar, this.plugin, this.chat?.folder);
+    const dl = bar.createEl("label", { cls: "amc-chip", attr: { title: "Slower. Best for plans, comparisons and summaries of many notes." } }); this.deepIn = dl.createEl("input", { type: "checkbox" }); dl.appendText("Search deeper");
     this.deepIn.checked = this.chat?.deep ?? false;
     bar.createDiv({ cls: "amc-spacer" });
-    this.sendBtn = bar.createEl("button", { cls: "mod-cta amc-send", text: "Send ↑" });
-    this.sendBtn.onclick = () => this.send();
-    this.toBottom(); setTimeout(() => this.input.focus(), 0);
+    this.sendBtn = iconButton(bar, "arrow-up", "Send (Enter). Shift+Enter starts a new line", () => this.send()); this.sendBtn.addClass("mod-cta", "amc-send");
+    this.showStatus(); this.toBottom(); setTimeout(() => this.input.focus(), 0);
   }
 
   empty() {
@@ -974,26 +1201,26 @@ class ChatView extends ItemView {
     e.createEl("h2", { text: "Ask your second brain" });
     e.createDiv({ cls: "amc-muted", text: "Answers come only from your notes, with links to the notes they came from. Follow-ups keep the context." });
     const g = e.createDiv("amc-sugg");
-    for (const [s, deep] of [["What have I been working on this month?", false], ["What did I decide recently, and what is still open?", false],
-      ["Summarise what my notes say about a topic I keep coming back to", true], ["Plan my next week from my notes", true]]) {
-      const b = g.createEl("button", { cls: "amc-sugg-btn", text: s });
-      b.onclick = () => { this.input.value = s; this.deepIn.checked = deep; this.send(); };
+    // Questions about your own folders: the largest ones that don't just wrap another.
+    const n = folderCounts(this.app, (f) => this.plugin.notes[f.path]), dirs = Object.keys(n);
+    const own = dirs.filter((d) => n[d] > 2 && !dirs.some((x) => x.startsWith(d + "/") && n[x] > n[d] * 0.6)).sort((a, b) => n[b] - n[a]);
+    const name = (d) => d.split("/").pop(), [a, b] = own;
+    for (const [q, deep, folder] of [a && [`What are the main ideas in my ${name(a)} notes?`, true, a], b && [`What is most useful in my ${name(b)} notes?`, false, b],
+      ["What did I decide recently, and what is still open?", false, ""], ["Which of my notes connect to each other, and how?", true, ""]].filter(Boolean)) {
+      const btn = g.createEl("button", { cls: "amc-sugg-btn", text: q });
+      btn.onclick = () => { this.input.value = q; this.deepIn.checked = deep; this.folderIn.value = folder; this.send(); };
     }
   }
 
   userMsg(q) { this.msgs.createDiv("amc-user-row").createDiv({ cls: "amc-user", text: q }); }
 
   async answerMsg(t, box) {
-    const md = box.createDiv("amc-md");
+    const md = box.createDiv("amc-md markdown-rendered"), acts = box.createDiv("amc-acts");
     await MarkdownRenderer.render(this.app, t.a, md, this.chat?.file || "", this);
+    tidyLinks(md);
     md.querySelectorAll("a.internal-link").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); this.app.workspace.openLinkText(a.getAttr("data-href"), "", "tab"); }));
-    const acts = box.createDiv("amc-acts");
-    acts.createSpan({ cls: "amc-meta", text: [t.model, t.facts != null && `${t.facts} facts`, t.secs && `${Math.round(t.secs)} s`].filter(Boolean).join(" · ") });
-    acts.createDiv({ cls: "amc-spacer" });
-    const cp = acts.createEl("button", { cls: "amc-ghost", text: "Copy" });
-    cp.onclick = () => { navigator.clipboard.writeText(t.a); cp.setText("Copied"); setTimeout(() => cp.setText("Copy"), 1200); };
-    const mk = acts.createEl("button", { cls: "amc-ghost", text: "📄 Create note" });
-    mk.onclick = () => {
+    const cp = iconButton(acts, "copy", "Copy", () => { navigator.clipboard.writeText(t.a); setIcon(cp, "check"); setTimeout(() => setIcon(cp, "copy"), 1200); });
+    iconButton(acts, "file-plus", "Save as a note", () => {
       if (box.querySelector(".amc-save")) return;
       const row = box.createDiv("amc-save");
       const def = (this.folderIn?.value.trim() || "").replace(/^\/+|\/+$/g, "");
@@ -1007,7 +1234,10 @@ class ChatView extends ItemView {
       };
       ok.onclick = go; name.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
       name.focus(); name.setSelectionRange(name.value.lastIndexOf("/") + 1, name.value.length - 3);
-    };
+    });
+    iconButton(acts, "info", "How this was answered", () => { const o = box.querySelector(".amc-info"); if (o) o.toggle(o.style.display === "none"); });
+    const info = box.createDiv("amc-info"); info.hide();
+    info.createDiv({ text: [t.model, t.facts != null && `${t.facts} facts searched`, t.secs && `${Math.round(t.secs)} seconds`].filter(Boolean).join(" · ") });
   }
 
   toBottom() { requestAnimationFrame(() => { this.scroller.scrollTop = this.scroller.scrollHeight; }); }
@@ -1020,54 +1250,80 @@ class ChatView extends ItemView {
       this.plugin.chats[this.chatId] = { title: q.slice(0, 80), folder: this.folderIn.value.trim(), deep: this.deepIn.checked, turns: [], updated: Date.now() };
       this.msgs.empty();
     }
-    const c = this.chat; c.folder = this.folderIn.value.trim(); c.deep = this.deepIn.checked;
+    const id = this.chatId, c = this.chat; c.folder = this.folderIn.value.trim(); c.deep = this.deepIn.checked;
     this.userMsg(q);
     const box = this.msgs.createDiv("amc-bot");
     const st = box.createDiv("amc-status"); st.createDiv("amc-dot"); const stTxt = st.createSpan({ text: "Thinking…" });
-    const log = box.createEl("details", { cls: "amc-log" }); log.createEl("summary", { text: "Process log" }); const pre = log.createEl("pre");
-    const onLog = (l) => { pre.appendText(l + "\n"); stTxt.setText(l.replace(/^\[[^\]]*\] /, "")); };
+    const pre = document.createElement("pre"); // shown under the answer's info button
+    const onLog = (l) => { pre.appendText(l + "\n"); stTxt.setText(/^\[[^\]]*\] (Asking|Built)/.test(l) ? "Writing the answer…" : /Search|Found/.test(l) ? "Searching your notes…" : "Thinking…"); };
     this.toBottom();
     try {
       if (this.pending) { this.plugin.endSession(...this.pending, null); this.pending = null; }
       const r = await this.plugin.ask(q, onLog, { deep: c.deep, folder: c.folder, history: c.turns });
       const t = { q, a: r.answer, model: r.model, facts: r.facts.length, secs: r.secs };
-      c.turns.push(t); await this.plugin.saveChat(this.chatId);
+      c.turns.push(t); await this.plugin.saveChat(id);
+      if (this.chatId !== id) { // another chat was opened meanwhile: the answer waits in its own chat
+        this.plugin.endSession(r.sessionId, q, r.answer, null); this.busy = false; this.sendBtn.disabled = false;
+        if (this.plugin.chats[id]) new Notice(`AmpUp Memory: "${c.title}" has its answer`);
+        return;
+      }
       this.render();
       await new Promise((res) => setTimeout(res, 300));
       const lastBot = [...this.msgs.querySelectorAll(".amc-bot")].pop();
-      if (lastBot) lastBot.appendChild(log);
+      if (lastBot) lastBot.querySelector(".amc-info")?.appendChild(pre);
       if (r.sessionId && lastBot) {
         this.pending = [r.sessionId, q, r.answer];
         const acts = lastBot.querySelector(".amc-acts");
         const rate = (v) => async () => { this.pending = null; up.remove(); dn.remove(); await this.plugin.endSession(r.sessionId, q, r.answer, v); new Notice(v > 0 ? "Thanks 👍" : "Noted, it will learn 👎"); };
-        const up = acts.createEl("button", { cls: "amc-ghost", text: "👍" }); up.onclick = rate(1);
-        const dn = acts.createEl("button", { cls: "amc-ghost", text: "👎" }); dn.onclick = rate(-1);
+        const up = iconButton(acts, "thumbs-up", "Good answer", rate(1)), dn = iconButton(acts, "thumbs-down", "Bad answer: it learns from this", rate(-1));
       }
       this.toBottom();
-    } catch (e) { st.removeClass("amc-status"); st.addClass("amc-err"); stTxt.setText("Error: " + e.message); st.querySelector(".amc-dot")?.remove(); }
+    } catch (e) { st.removeClass("amc-status"); st.addClass("amc-err"); stTxt.setText("Error: " + e.message); box.append(pre); st.querySelector(".amc-dot")?.remove(); }
     this.busy = false; if (this.sendBtn) this.sendBtn.disabled = false;
   }
 }
 
 class SettingsTab extends PluginSettingTab {
   constructor(app, plugin) { super(app, plugin); this.plugin = plugin; }
+  hide() { clearInterval(this.timer); }
   display() {
     const { containerEl } = this; containerEl.empty();
     const s = this.plugin.settings;
-    const text = (name, desc, key, secret) => new Setting(containerEl).setName(name).setDesc(desc).addText((t) => {
+    let into = containerEl;
+    const text = (name, desc, key, secret) => new Setting(into).setName(name).setDesc(desc).addText((t) => {
       t.setValue(String(s[key])).onChange(async (v) => { s[key] = typeof DEFAULTS[key] === "number" ? Number(v) : v; await this.plugin.save(); });
       if (secret) t.inputEl.type = "password";
     });
-    const heading = (t) => new Setting(containerEl).setName(t).setHeading();
-    // Getting started: is the server there, and where to get it.
+    const pickOne = (name, desc, key, options) => new Setting(into).setName(name).setDesc(desc).addDropdown((d) => {
+      for (const [v, l] of options) d.addOption(v, l);
+      if (!options.some(([v]) => v === s[key])) d.addOption(s[key], s[key]);
+      d.setValue(s[key]).onChange(async (v) => { s[key] = v; await this.plugin.save(); });
+    });
+    const heading = (t) => new Setting(into).setName(t).setHeading();
     let found = ""; try { found = this.plugin.findBinary(); } catch {}
-    new Setting(containerEl).setName("AmpUp Memory server")
-      .setDesc(found ? `Found at ${found}` : "Not installed yet. This plugin runs the open-source AmpUp Memory server on your machine.")
-      .addButton((b) => b.setButtonText(found ? "Restart" : "How to install").setCta().onClick(async () => {
-        if (!found) return new SetupModal(this.plugin).open();
-        b.setDisabled(true); const ok = await this.plugin.restart(); b.setDisabled(false); if (ok) new Notice("AmpUp Memory: server restarted");
-      }))
-      .addExtraButton((b) => b.setIcon("github").setTooltip("AmpUp Memory on GitHub").onClick(() => window.open(REPO_URL)));
+    // What is going on now.
+    const now = new Setting(containerEl).setName("Status");
+    const show = () => now.setDesc(this.plugin.summary().text); show();
+    clearInterval(this.timer); this.timer = setInterval(show, 1500);
+    if (!s.setupDone) now.addButton((b) => b.setButtonText("Set up").setCta().onClick(() => { this.app.setting.close(); this.plugin.openChat(); }));
+    else {
+      now.addButton((b) => b.setButtonText("Sync now").setTooltip("Notes sync by themselves; this checks all of them now").onClick(async () => {
+        b.setDisabled(true); try { await this.plugin.syncAll(true); } catch (e) { new Notice("AmpUp Memory: " + e.message, 10000); } b.setDisabled(false); }));
+      heading("What to remember");
+      const draft = { onlyFolders: s.onlyFolders, includeFolders: s.includeFolders }, area = containerEl.createDiv();
+      const row = new Setting(containerEl); let save;
+      const refresh = () => {
+        const files = this.app.vault.getMarkdownFiles(), next = new Set(files.filter((f) => this.plugin.wanted(f, draft)).map((f) => f.path));
+        const add = [...next].filter((x) => !this.plugin.notes[x]).length, gone = Object.keys(this.plugin.notes).filter((x) => !next.has(x)).length;
+        const same = !!draft.onlyFolders === !!s.onlyFolders && draft.includeFolders === s.includeFolders;
+        row.setDesc(same ? "Notes sync by themselves: when Obsidian opens, and about 15 seconds after you stop editing one."
+          : `This reads ${count(add, "new note")} and forgets ${gone}. Your notes themselves aren't changed.`);
+        save.setDisabled(same);
+      };
+      row.addButton((b) => { save = b; b.setButtonText("Save and sync").setCta().onClick(async () => {
+        Object.assign(s, draft); await this.plugin.save(); this.display(); this.plugin.syncAll(true).catch((e) => new Notice("AmpUp Memory: " + e.message, 10000)); }); });
+      folderChooser(area, this.plugin, draft, refresh); refresh();
+    }
     heading("Model");
     new Setting(containerEl).setName("Provider").setDesc("Your signed-in Claude Code needs no API key. Or use a Claude or OpenAI-compatible API key.")
       .addDropdown((d) => d.addOption("claude-code", "My signed-in Claude (no key)").addOption("anthropic", "Claude API key").addOption("openai", "OpenAI-compatible API key").setValue(s.provider)
@@ -1080,35 +1336,50 @@ class SettingsTab extends PluginSettingTab {
           await this.plugin.save(); this.display();
           await this.plugin.restart(); // the server extracts with the provider it was started with
         }));
-    text("Effort (Claude)", "low, medium, high, xhigh or max", "effort");
-    text("Deep effort (Claude)", "", "deepEffort");
+    const MODELS = [["opus", "Opus (most capable)"], ["sonnet", "Sonnet"], ["haiku", "Haiku (fastest)"]];
+    const EFFORT = ["low", "medium", "high", "xhigh", "max"].map((x) => [x, x]);
+    if (s.provider === "claude-code") {
+      pickOne("Answers your questions", "The Claude model that writes the answers", "claudeModel", MODELS);
+      pickOne("Reads your notes", "Used once for each new or edited note. A larger model uses much more of your Claude allowance", "claudeExtractModel", [...MODELS, ["", "Same as above"]]);
+    } else {
+      text("API key", "Sent only to the address below and to the memory server on this computer", "llmApiKey", true);
+      text("Base URL", "For example https://api.openai.com/v1 or https://openrouter.ai/api/v1", "llmBaseUrl");
+      text("Answers your questions", "The model that writes the answers", "llmModel");
+      text("Reads your notes (optional)", "A cheaper model for reading notes; empty uses the one above", "extractModel");
+    }
+    // Everything most people never need.
+    const more = containerEl.createEl("details", { cls: "ampup-more" }); more.open = !!this.more; more.ontoggle = () => { this.more = more.open; };
+    more.createEl("summary", { text: "Advanced settings" }); into = more.createDiv();
+    new Setting(into).setName("AmpUp Memory server").setDesc(found ? `Found at ${found}` : "Not installed yet")
+      .addButton((b) => b.setButtonText(found ? "Restart" : "How to install").onClick(async () => {
+        if (!found) return new SetupModal(this.plugin).open();
+        b.setDisabled(true); const ok = await this.plugin.restart(); b.setDisabled(false); if (ok) new Notice("AmpUp Memory: server restarted");
+      }))
+      .addExtraButton((b) => b.setIcon("github").setTooltip("AmpUp Memory on GitHub").onClick(() => window.open(REPO_URL)));
+    if (s.provider !== "openai") {
+      pickOne("Effort", "How hard Claude thinks about a normal question", "effort", EFFORT);
+      pickOne("Effort when searching deeper", "", "deepEffort", EFFORT);
+    }
     if (s.provider === "claude-code") {
       let cc = ""; try { cc = this.plugin.claudeBin(); } catch {}
       text("Claude Code path", cc ? `Found at ${cc}. Leave empty to keep finding it on PATH.` : "Not found on PATH. Install Claude Code and sign in, or set the path to the claude command.", "claudePath");
-      text("Claude model", "Answers your questions: opus, sonnet, haiku or a full model id", "claudeModel");
-      text("Extraction model (optional)", "The model that reads your notes. haiku is what we test with; empty uses the model above, which costs far more usage on a large vault", "claudeExtractModel");
       text("Bridge port", "Local port the memory server extracts through", "bridgePort");
     } else {
-    text("API key env file", "A .env file holding ANTHROPIC_API_KEY (or OPENAI_API_KEY); used when the key below is empty", "envFile");
-    text("Base URL", "For example https://api.openai.com/v1 or https://openrouter.ai/api/v1", "llmBaseUrl");
-    text("API key", "Sent only to the base URL above and to your local memory server", "llmApiKey", true);
-    text("Model", "Answers your questions (and extracts facts, unless an extraction model is set)", "llmModel");
+    text("API key env file", "A .env file holding ANTHROPIC_API_KEY (or OPENAI_API_KEY); used when the API key above is empty", "envFile");
     text("Fallback model (optional)", "Answers when the main model is busy or out of quota", "fallbackModel");
-    text("Extraction model (optional)", "A cheaper model for turning notes into facts", "extractModel");
     text("Max answer tokens", "", "llmMaxTokens");
     text("Extra request JSON", "Merged into each answer request, for provider-specific options", "llmExtraBody");
     text("Extraction URL (optional)", "A different OpenAI-compatible URL for the server's fact extraction", "extractBaseUrl");
     }
     heading("Memory server");
     text("Server URL", "Where the AmpUp Memory server listens", "serverUrl");
-    new Setting(containerEl).setName("Start the server automatically").addToggle((t) => t.setValue(s.autoStart).onChange(async (v) => { s.autoStart = v; await this.plugin.save(); }));
+    new Setting(into).setName("Start the server automatically").addToggle((t) => t.setValue(s.autoStart).onChange(async (v) => { s.autoStart = v; await this.plugin.save(); }));
     text("Server binary", "Path to the ampup-memory binary; leave empty to find it in ~/.local/bin or on PATH", "binaryPath");
     text("Memory folder", "Where the memory is stored; default is .ampup-memory inside the vault", "storeDir");
     text("Parallel extraction calls", "Keep within your provider's concurrency limit", "extractParallel");
     heading("Notes");
-    text("Only these folders", "Comma-separated; leave empty to send the whole vault", "includeFolders");
     text("Chat folder", "Where chats are saved as notes (kept out of the memory)", "chatFolder");
-    text("Excluded folders", "Comma-separated", "excludeFolders");
+    text("Leave out", "Folders or notes to skip, separated by commas", "excludeFolders");
     text("Facts per answer", "", "topFacts");
     heading("Deep questions (plans, comparisons, summaries)");
     text("Searches per deep question", "The model splits a deep question into this many searches", "deepQueries");
@@ -1117,7 +1388,7 @@ class SettingsTab extends PluginSettingTab {
     text("Note excerpts", "", "deepExcerpts");
     text("Max answer tokens", "", "deepMaxTokens");
     text("Timeout (seconds)", "", "deepTimeoutSecs");
-    new Setting(containerEl).setName("Rebuild memory").setDesc("Deletes the memory and sends the whole vault again (facts are extracted again, which costs model calls). Your notes aren't touched")
+    new Setting(into).setName("Rebuild memory").setDesc("Deletes the memory and sends the whole vault again (facts are extracted again, which costs model calls). Your notes aren't touched")
       .addButton((b) => b.setButtonText("Rebuild").setWarning().onClick(() => new RebuildModal(this.plugin).open()));
   }
 }
@@ -1146,7 +1417,7 @@ class SetupModal extends Modal {
     code.createEl("code", { text: INSTALL_CMD });
     const copy = code.createEl("button", { text: "Copy", cls: "amc-ghost" });
     copy.onclick = () => { navigator.clipboard.writeText(INSTALL_CMD); copy.setText("Copied"); setTimeout(() => copy.setText("Copy"), 1200); };
-    contentEl.createEl("p", { cls: "amc-muted", text: "It installs to ~/.local/bin, which this plugin checks. If you put it somewhere else, set its path under Settings → AmpUp Memory → Server binary." });
+    contentEl.createEl("p", { cls: "amc-muted", text: "It installs to ~/.local/bin, which this plugin checks. If you put it somewhere else, set its path under Settings → AmpUp Memory → Advanced settings → Server binary." });
     const row = contentEl.createDiv("ampup-setup-row");
     row.createEl("button", { text: "Open AmpUp Memory on GitHub" }).onclick = () => window.open(REPO_URL);
     const retry = row.createEl("button", { text: "I've installed it, start", cls: "mod-cta" });

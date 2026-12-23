@@ -1,5 +1,5 @@
 #!/bin/sh
-export AMPUP_MEMORY_HOOKS=off # no AmpUp Memory sessions or advice for eval calls (they hit staging)
+export AMPUP_MEMORY_HOOKS=off # no AmpUp Memory sessions or advice for eval calls
 # Runs each vault in <out>/questions.json through the plugin outside Obsidian, at low priority: waits for its
 # extraction, asks its question, stops its server, grades it, and prints the running score.
 # Several workers can run at once, each on its own vault (each vault has its own ports). Worker k only starts a new

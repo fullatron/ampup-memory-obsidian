@@ -13,7 +13,7 @@ const byId = Object.fromEntries(all.map((q) => [q.question_id, q]));
 // "2023/05/20 (Sat) 02:21" -> "2023-05-20", "02:21"
 const parse = (d) => { const m = d.match(/(\d{4})\/(\d{2})\/(\d{2}).*?(\d{2}):(\d{2})/); return { day: `${m[1]}-${m[2]}-${m[3]}`, time: `${m[4]}:${m[5]}` }; };
 
-const settings = { claudeModel: process.env.CLAUDE_MODEL || "opus", claudeExtractModel: process.env.EXTRACT_MODEL || "haiku",
+const settings = { claudeModel: process.env.CLAUDE_MODEL || "claude-opus-5-5", claudeExtractModel: process.env.EXTRACT_MODEL || "claude-haiku-5-5",
   ...(process.env.TOP_FACTS ? { topFacts: Number(process.env.TOP_FACTS) } : {}), extractParallel: Number(process.env.PARALLEL || 4),
   ...(process.env.BINARY ? { binaryPath: process.env.BINARY } : {}) }; // BINARY: an ampup-memory not in ~/.local/bin
 const questions = [];

@@ -1,7 +1,7 @@
 {
   "id": "ampup-memory",
   "name": "AmpUp Memory",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "minAppVersion": "1.4.0",
   "description": "Ask your notes anything. Turns your vault into a memory of dated facts and answers from it, with links to the notes each answer came from. Uses Claude, OpenAI or any compatible API.",
   "author": "AmpUp",

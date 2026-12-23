@@ -1,11 +1,11 @@
 // Grades LoCoMo answers with the judge Mem0's LoCoMo evaluation uses (generous: same topic, same date or period),
 // through your signed-in Claude Code, and compares them question by question with the published runs.
 //   node evals/locomo/grade.js <out dir> [upstream dir with *.jsonl.gz traces]
-//   JUDGE_MODEL (default opus), JUDGE_PARALLEL (default 3)
+//   JUDGE_MODEL (default claude-opus-5-5), JUDGE_PARALLEL (default 3)
 // Keeps earlier verdicts (results.json) for answers that haven't changed.
 const fs = require("fs"), path = require("path"), zlib = require("zlib"), { execFile } = require("child_process");
 const [out, up] = process.argv.slice(2);
-const JUDGE = process.env.JUDGE_MODEL || "opus";
+const JUDGE = process.env.JUDGE_MODEL || "claude-opus-5-5";
 const questions = JSON.parse(fs.readFileSync(path.join(out, "questions.json"), "utf8"));
 
 // Mem0's LoCoMo judge prompt (evaluation/metrics/llm_judge.py, ACCURACY_PROMPT).
