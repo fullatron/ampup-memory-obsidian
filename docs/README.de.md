@@ -100,8 +100,7 @@ schreiben wir eine allgemeine Regel für alltägliche Notizen, nie eine für ein
 
 **Aufbau:** Jeder Chatverlauf wird in einem Vault gespeichert, eine Notiz pro Unterhaltung, und das Plugin liest die
 Notizen. Claude Haiku 5.5 extrahiert die Fakten, Claude Opus 5.5 antwortet, und Claude Opus 5.5 bewertet jede Antwort
-anhand der Referenzantwort des Benchmarks. Gemessen im Dezember 2026, vor den letzten Änderungen an den Regeln des
-Plugins.
+anhand der Referenzantwort des Benchmarks. Gemessen im Dezember 2026.
 
 ### LongMemEval
 
@@ -110,8 +109,9 @@ jeweils rund 50 Unterhaltungen (etwa 115.000 Tokens): einzelne Fakten, Fakten ve
 Daten und Zeitabläufe, Dinge, die sich geändert haben, Vorlieben sowie Fragen, die der Verlauf nicht beantworten
 kann.
 
-Auf einer Stichprobe von 120 Fragen, mit der wir auch Lücken gesucht haben, erreichte das Plugin **95.8%** (115/120).
-Die Antworten beruhen hier auf Fakten, die mit einer früheren Version seiner Regeln extrahiert wurden.
+Auf einer Stichprobe von 120 Fragen, mit der wir auch Lücken gesucht haben, erreichte das Plugin **96.7%** (116/120),
+mit den aktuellen Regeln und von Grund auf neu eingelesenen Notizen. Die übrigen Ergebnisse unten wurden vor den letzten
+Regeländerungen gemessen.
 
 Bei 120 anderen Fragen, die wir uns vor dem Lauf nicht angesehen hatten und für die jede Notiz von Grund auf neu
 eingelesen wurde, erreichte das Plugin **93.3%** (112/120):

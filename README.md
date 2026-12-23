@@ -94,7 +94,7 @@ rule for everyday notes, never one for a test question.
 
 **Setup:** each chat history is saved into a vault as one note per conversation, and the plugin reads the notes.
 Claude Haiku 5.5 extracts facts, Claude Opus 5.5 answers, and Claude Opus 5.5 grades each answer against the
-benchmark's reference answer. Measured in December 2026, before the latest changes to the plugin's rules.
+benchmark's reference answer. Measured in December 2026.
 
 ### LongMemEval
 
@@ -102,8 +102,8 @@ benchmark's reference answer. Measured in December 2026, before the latest chang
 of about 50 conversations (about 115,000 tokens) each: single facts, facts spread over several conversations,
 dates and timing, things that changed, preferences, and questions the history can't answer.
 
-On a 120-question sample, the one we also used to find gaps, the plugin scored **95.8%** (115/120). Its answers here
-used facts extracted by an earlier version of its rules.
+On a 120-question sample, the one we also used to find gaps, the plugin scored **96.7%** (116/120) with its
+current rules and every note read from scratch. The other results below were measured before the latest rule changes.
 
 On 120 other questions, which we had not looked at when we ran them, with every note read from scratch, the plugin
 scored **93.3%** (112/120):

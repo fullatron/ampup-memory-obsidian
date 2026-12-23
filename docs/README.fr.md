@@ -101,8 +101,7 @@ Nous utilisons deux benchmarks publics de mémoire à long terme pour repérer l
 
 **Configuration :** chaque historique de conversation est enregistré dans un coffre, à raison d'une note par
 conversation, et le plugin lit les notes. Claude Haiku 5.5 extrait les faits, Claude Opus 5.5 répond, et Claude Opus 5.5
-évalue chaque réponse par rapport à la réponse de référence du benchmark. Mesures effectuées en décembre 2026, avant les
-dernières modifications des règles du plugin.
+évalue chaque réponse par rapport à la réponse de référence du benchmark. Mesures effectuées en décembre 2026.
 
 ### LongMemEval
 
@@ -111,8 +110,9 @@ conversation d'une personne, d'environ 50 conversations (environ 115 000 tokens)
 répartis sur plusieurs conversations, dates et chronologie, informations qui ont changé, préférences, et questions
 auxquelles l'historique ne permet pas de répondre.
 
-Sur un échantillon de 120 questions, celui qui nous a aussi servi à repérer les lacunes, le plugin a obtenu **95.8%**
-(115/120). Ces réponses s'appuient sur des faits extraits par une version antérieure de ses règles.
+Sur un échantillon de 120 questions, celui qui nous a aussi servi à repérer les lacunes, le plugin a obtenu **96.7%**
+(116/120) avec ses règles actuelles et toutes les notes lues à partir de zéro. Les autres résultats ci-dessous ont été
+mesurés avant les dernières modifications des règles.
 
 Sur 120 autres questions, que nous n'avions pas consultées au moment de les lancer, et avec toutes les notes lues à
 partir de zéro, le plugin a obtenu **93.3%** (112/120) :

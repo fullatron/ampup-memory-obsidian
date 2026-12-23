@@ -98,7 +98,7 @@ escrevemos uma regra geral para notas do dia a dia, nunca uma regra para uma per
 
 **Configuração:** cada histórico de chat é salvo em um cofre como uma nota por conversa, e o plugin lê as notas. O
 Claude Haiku 5.5 extrai os fatos, o Claude Opus 5.5 responde e o Claude Opus 5.5 avalia cada resposta em relação à
-resposta de referência do benchmark. Medido em dezembro de 2026, antes das mudanças mais recentes nas regras do plugin.
+resposta de referência do benchmark. Medido em dezembro de 2026.
 
 ### LongMemEval
 
@@ -106,8 +106,9 @@ O [LongMemEval](https://github.com/xiaowu0162/LongMemEval) (LongMemEval-S) faz p
 uma pessoa, com cerca de 50 conversas (cerca de 115.000 tokens) cada: fatos isolados, fatos espalhados por várias
 conversas, datas e tempo, coisas que mudaram, preferências e perguntas que o histórico não consegue responder.
 
-Em uma amostra de 120 perguntas, a mesma que também usamos para encontrar lacunas, o plugin fez **95.8%** (115/120).
-Essas respostas usaram fatos extraídos por uma versão anterior das suas regras.
+Em uma amostra de 120 perguntas, a mesma que também usamos para encontrar lacunas, o plugin fez **96.7%** (116/120)
+com as regras atuais e todas as notas lidas do zero. Os outros resultados abaixo foram medidos antes das mudanças mais
+recentes nas regras.
 
 Em outras 120 perguntas, que não tínhamos visto quando as executamos, e com todas as notas lidas do zero, o plugin fez
 **93.3%** (112/120):

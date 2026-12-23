@@ -98,8 +98,7 @@ escribimos una regla general para notas del día a día, nunca una para una preg
 
 **Configuración:** cada historial de chat se guarda en una bóveda como una nota por conversación, y el plugin lee las
 notas. Claude Haiku 5.5 extrae los hechos, Claude Opus 5.5 responde y Claude Opus 5.5 califica cada respuesta frente a
-la respuesta de referencia del benchmark. Medido en diciembre de 2026, antes de los últimos cambios en las reglas del
-plugin.
+la respuesta de referencia del benchmark. Medido en diciembre de 2026.
 
 ### LongMemEval
 
@@ -107,8 +106,9 @@ plugin.
 una persona, de unas 50 conversaciones (unos 115.000 tokens) cada uno: hechos sueltos, hechos repartidos en varias
 conversaciones, fechas y plazos, cosas que cambiaron, preferencias y preguntas que el historial no puede responder.
 
-Con una muestra de 120 preguntas, la misma que usamos también para encontrar carencias, el plugin obtuvo un **95.8%**
-(115/120). Estas respuestas usaron hechos extraídos con una versión anterior de sus reglas.
+Con una muestra de 120 preguntas, la misma que usamos también para encontrar carencias, el plugin obtuvo un **96.7%**
+(116/120) con sus reglas actuales y leyendo todas las notas desde cero. Los demás resultados de abajo se midieron antes
+de los últimos cambios en las reglas.
 
 En otras 120 preguntas, que no habíamos mirado cuando las ejecutamos, y leyendo todas las notas desde cero, el plugin
 obtuvo un **93.3%** (112/120):
