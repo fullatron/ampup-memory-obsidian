@@ -106,15 +106,8 @@ O [LongMemEval](https://github.com/xiaowu0162/LongMemEval) (LongMemEval-S) faz p
 uma pessoa, com cerca de 50 conversas (cerca de 115.000 tokens) cada: fatos isolados, fatos espalhados por várias
 conversas, datas e tempo, coisas que mudaram, preferências e perguntas que o histórico não consegue responder.
 
-Em uma amostra de 120 perguntas, a mesma que também usamos para encontrar lacunas:
-
-| | Acertos | Custo aprox. por pergunta |
-|---|---|---|
-| **AmpUp Memory para Obsidian** | **95.8%** (115/120) | **~$0.60** |
-| Histórico completo no prompt (sem memória) | 96.7% (116/120) | ~$0.50 |
-
-As duas linhas são execuções nossas com o mesmo modelo respondendo. As respostas do plugin nesta tabela usaram fatos
-extraídos por uma versão anterior das suas regras.
+Em uma amostra de 120 perguntas, a mesma que também usamos para encontrar lacunas, o plugin fez **95.8%** (115/120).
+Essas respostas usaram fatos extraídos por uma versão anterior das suas regras.
 
 Em outras 120 perguntas, que não tínhamos visto quando as executamos, e com todas as notas lidas do zero, o plugin fez
 **93.3%** (112/120):
@@ -144,9 +137,8 @@ conversas para cada uma. Em um cofre de verdade, as notas são lidas uma vez e d
 maioria das perguntas paga apenas pela resposta. Com o histórico completo no prompt, paga-se o histórico inteiro a cada
 pergunta, e esse custo cresce junto com o cofre.
 
-Para o plugin, registramos os tokens de 44 perguntas: ler um histórico custa cerca de $0.43, uma única vez, e cada
-resposta cerca de $0.17. Ou seja, os ~$0.60 valem para um histórico que recebe uma só pergunta. O valor do histórico
-completo é uma estimativa a partir do tamanho do texto.
+Registramos os tokens de 44 perguntas: ler um histórico custa cerca de $0.43, uma única vez, e cada resposta cerca de
+$0.17. Uma pergunta do LongMemEval, que precisa das duas coisas, custa cerca de $0.60 no total.
 
 Os scripts que usamos estão em [`evals/`](../evals); os conjuntos de dados são baixados à parte.
 

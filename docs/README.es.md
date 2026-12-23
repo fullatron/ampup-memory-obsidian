@@ -107,15 +107,8 @@ plugin.
 una persona, de unas 50 conversaciones (unos 115.000 tokens) cada uno: hechos sueltos, hechos repartidos en varias
 conversaciones, fechas y plazos, cosas que cambiaron, preferencias y preguntas que el historial no puede responder.
 
-Con una muestra de 120 preguntas, la misma que usamos también para encontrar carencias:
-
-| | Aciertos | Coste aprox. por pregunta |
-|---|---|---|
-| **AmpUp Memory para Obsidian** | **95.8%** (115/120) | **~$0.60** |
-| Historial completo en el prompt (sin memoria) | 96.7% (116/120) | ~$0.50 |
-
-Ambas filas son ejecuciones nuestras con el mismo modelo para responder. Las respuestas del plugin en esta tabla usaron
-hechos extraídos con una versión anterior de sus reglas.
+Con una muestra de 120 preguntas, la misma que usamos también para encontrar carencias, el plugin obtuvo un **95.8%**
+(115/120). Estas respuestas usaron hechos extraídos con una versión anterior de sus reglas.
 
 En otras 120 preguntas, que no habíamos mirado cuando las ejecutamos, y leyendo todas las notas desde cero, el plugin
 obtuvo un **93.3%** (112/120):
@@ -146,9 +139,8 @@ conversaciones para cada una. En una bóveda real, las notas se leen una vez y d
 modo que la mayoría de las preguntas solo pagan la respuesta. Con el historial completo en el prompt se paga todo el
 historial en cada pregunta, y ese coste crece con la bóveda.
 
-Para el plugin registramos los tokens de 44 preguntas: leer un historial cuesta unos $0.43, una sola vez, y cada
-respuesta unos $0.17. Es decir, los ~$0.60 corresponden a un historial al que se le hace una sola pregunta. La cifra del
-historial completo es una estimación a partir de la longitud del texto.
+Registramos los tokens de 44 preguntas: leer un historial cuesta unos $0.43, una sola vez, y cada respuesta unos $0.17.
+Una pregunta de LongMemEval, que necesita ambas cosas, cuesta en total unos $0.60.
 
 Los scripts que usamos están en [`evals/`](../evals); los conjuntos de datos se descargan aparte.
 

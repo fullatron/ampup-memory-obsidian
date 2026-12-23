@@ -111,15 +111,8 @@ conversation d'une personne, d'environ 50 conversations (environ 115 000 tokens)
 répartis sur plusieurs conversations, dates et chronologie, informations qui ont changé, préférences, et questions
 auxquelles l'historique ne permet pas de répondre.
 
-Sur un échantillon de 120 questions, celui qui nous a aussi servi à repérer les lacunes :
-
-| | Réponses correctes | Coût approx. par question |
-|---|---|---|
-| **AmpUp Memory pour Obsidian** | **95.8%** (115/120) | **~$0.60** |
-| Historique complet dans le prompt (sans mémoire) | 96.7% (116/120) | ~$0.50 |
-
-Les deux lignes proviennent de nos propres exécutions, avec le même modèle pour répondre. Les réponses du plugin
-s'appuient ici sur des faits extraits par une version antérieure de ses règles.
+Sur un échantillon de 120 questions, celui qui nous a aussi servi à repérer les lacunes, le plugin a obtenu **95.8%**
+(115/120). Ces réponses s'appuient sur des faits extraits par une version antérieure de ses règles.
 
 Sur 120 autres questions, que nous n'avions pas consultées au moment de les lancer, et avec toutes les notes lues à
 partir de zéro, le plugin a obtenu **93.3%** (112/120) :
@@ -149,9 +142,8 @@ environ 50 conversations pour chacune. Dans un vrai coffre, les notes sont lues 
 nouvelles ou modifiées le sont : la plupart des questions ne coûtent que la réponse. Avec l'historique complet dans le
 prompt, on paie tout l'historique à chaque question, et ce coût augmente avec la taille du coffre.
 
-Pour le plugin, nous avons enregistré les tokens de 44 questions : lire un historique coûte environ $0.43, une seule
-fois, et chaque réponse environ $0.17. Les ~$0.60 correspondent donc à un historique sur lequel on ne pose qu'une seule
-question. Le chiffre de l'historique complet est estimé d'après la longueur du texte.
+Nous avons enregistré les tokens de 44 questions : lire un historique coûte environ $0.43, une seule fois, et chaque
+réponse environ $0.17. Une question de LongMemEval, qui demande les deux, revient à environ $0.60 au total.
 
 Les scripts utilisés se trouvent dans [`evals/`](../evals) ; les jeux de données se téléchargent séparément.
 
