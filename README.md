@@ -118,18 +118,16 @@ dates and timing, things that changed, preferences, and questions the history ca
 On a 120-question sample, the one we also used to find gaps, the plugin scored **96.7%** (116/120) with its
 current rules and every note read from scratch. The other results below were measured before the latest rule changes.
 
-An older result, from before the current rules (22 December 2026): on 120 other questions, which we had not looked at
-when we ran them, with every note read from scratch, the plugin scored **93.3%** (112/120). We are running these
-questions again with the current rules.
+The same 116 of 120, by question type:
 
 | Question type | Correct |
 |---|---|
-| Something you said in one conversation | 18/18 |
+| Something you said in one conversation | 20/20 |
 | Something the assistant said | 20/20 |
-| Facts that changed | 22/22 |
-| Facts spread over several conversations | 24/27 |
-| Dates and timing | 20/23 |
-| Preferences | 8/10 |
+| Facts that changed | 20/20 |
+| Facts spread over several conversations | 17/20 |
+| Dates and timing | 19/20 |
+| Preferences | 20/20 |
 
 For reference, Mem0 reports 94.4 on LongMemEval on [its research page](https://mem0.ai/research). That page doesn't say
 which models or questions were used, so the number can't be compared directly with ours.

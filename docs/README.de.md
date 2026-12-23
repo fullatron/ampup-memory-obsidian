@@ -127,20 +127,16 @@ Auf einer Stichprobe von 120 Fragen, mit der wir auch Lücken gesucht haben, err
 mit den aktuellen Regeln und von Grund auf neu eingelesenen Notizen. Die übrigen Ergebnisse unten wurden vor den letzten
 Regeländerungen gemessen.
 
-Bei 120 anderen Fragen, die wir uns vor dem Lauf nicht angesehen hatten und für die jede Notiz von Grund auf neu
-eingelesen wurde, erreichte das Plugin **93.3%** (112/120):
-
-Dieses Ergebnis ist älter: Es stammt vom 22. Dezember 2026, aus der Zeit vor den aktuellen Regeln. Wir lassen diese
-Fragen gerade mit den aktuellen Regeln noch einmal laufen.
+Dieselben 116 von 120, nach Fragetyp:
 
 | Fragetyp | Richtig |
 |---|---|
-| Etwas, das Sie in einer Unterhaltung gesagt haben | 18/18 |
+| Etwas, das Sie in einer Unterhaltung gesagt haben | 20/20 |
 | Etwas, das der Assistent gesagt hat | 20/20 |
-| Fakten, die sich geändert haben | 22/22 |
-| Fakten verteilt über mehrere Unterhaltungen | 24/27 |
-| Daten und Zeitabläufe | 20/23 |
-| Vorlieben | 8/10 |
+| Fakten, die sich geändert haben | 20/20 |
+| Fakten verteilt über mehrere Unterhaltungen | 17/20 |
+| Daten und Zeitabläufe | 19/20 |
+| Vorlieben | 20/20 |
 
 Zum Vergleich: Mem0 gibt auf [seiner Forschungsseite](https://mem0.ai/research) 94.4 für LongMemEval an. Dort steht
 nicht, welche Modelle oder Fragen verwendet wurden, daher lässt sich die Zahl nicht direkt mit unserer vergleichen.

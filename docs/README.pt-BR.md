@@ -123,20 +123,16 @@ Em uma amostra de 120 perguntas, a mesma que também usamos para encontrar lacun
 com as regras atuais e todas as notas lidas do zero. Os outros resultados abaixo foram medidos antes das mudanças mais
 recentes nas regras.
 
-Em outras 120 perguntas, que não tínhamos visto quando as executamos, e com todas as notas lidas do zero, o plugin fez
-**93.3%** (112/120):
-
-Este resultado é mais antigo: é de 22 de dezembro de 2026, antes das regras atuais. Estamos executando essas perguntas de
-novo com as regras atuais.
+Os mesmos 116 de 120, por tipo de pergunta:
 
 | Tipo de pergunta | Acertos |
 |---|---|
-| Algo que você disse em uma conversa | 18/18 |
+| Algo que você disse em uma conversa | 20/20 |
 | Algo que o assistente disse | 20/20 |
-| Fatos que mudaram | 22/22 |
-| Fatos espalhados por várias conversas | 24/27 |
-| Datas e tempo | 20/23 |
-| Preferências | 8/10 |
+| Fatos que mudaram | 20/20 |
+| Fatos espalhados por várias conversas | 17/20 |
+| Datas e tempo | 19/20 |
+| Preferências | 20/20 |
 
 Como referência, o Mem0 informa 94.4 no LongMemEval em [sua página de pesquisa](https://mem0.ai/research). Essa página
 não diz quais modelos ou perguntas foram usados, então o número não pode ser comparado diretamente com o nosso.

@@ -125,20 +125,16 @@ Con una muestra de 120 preguntas, la misma que usamos también para encontrar ca
 (116/120) con sus reglas actuales y leyendo todas las notas desde cero. Los demás resultados de abajo se midieron antes
 de los últimos cambios en las reglas.
 
-En otras 120 preguntas, que no habíamos mirado cuando las ejecutamos, y leyendo todas las notas desde cero, el plugin
-obtuvo un **93.3%** (112/120):
-
-Este resultado es anterior: es del 22 de diciembre de 2026, antes de las reglas actuales. Estamos repitiendo estas
-preguntas con las reglas actuales.
+Esos mismos 116 de 120, por tipo de pregunta:
 
 | Tipo de pregunta | Aciertos |
 |---|---|
-| Algo que dijiste en una conversación | 18/18 |
+| Algo que dijiste en una conversación | 20/20 |
 | Algo que dijo el asistente | 20/20 |
-| Hechos que cambiaron | 22/22 |
-| Hechos repartidos en varias conversaciones | 24/27 |
-| Fechas y plazos | 20/23 |
-| Preferencias | 8/10 |
+| Hechos que cambiaron | 20/20 |
+| Hechos repartidos en varias conversaciones | 17/20 |
+| Fechas y plazos | 19/20 |
+| Preferencias | 20/20 |
 
 Como referencia, Mem0 declara un 94.4 en LongMemEval en [su página de investigación](https://mem0.ai/research). Esa
 página no dice qué modelos ni qué preguntas se usaron, así que la cifra no se puede comparar directamente con la

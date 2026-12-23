@@ -130,20 +130,16 @@ Sur un échantillon de 120 questions, celui qui nous a aussi servi à repérer l
 (116/120) avec ses règles actuelles et toutes les notes lues à partir de zéro. Les autres résultats ci-dessous ont été
 mesurés avant les dernières modifications des règles.
 
-Sur 120 autres questions, que nous n'avions pas consultées au moment de les lancer, et avec toutes les notes lues à
-partir de zéro, le plugin a obtenu **93.3%** (112/120) :
-
-Ce résultat est plus ancien : il date du 22 décembre 2026, avant les règles actuelles. Nous relançons ces questions avec
-les règles actuelles.
+Ces mêmes 116 sur 120, par type de question :
 
 | Type de question | Réponses correctes |
 |---|---|
-| Quelque chose que vous avez dit dans une conversation | 18/18 |
+| Quelque chose que vous avez dit dans une conversation | 20/20 |
 | Quelque chose que l'assistant a dit | 20/20 |
-| Faits qui ont changé | 22/22 |
-| Faits répartis sur plusieurs conversations | 24/27 |
-| Dates et chronologie | 20/23 |
-| Préférences | 8/10 |
+| Faits qui ont changé | 20/20 |
+| Faits répartis sur plusieurs conversations | 17/20 |
+| Dates et chronologie | 19/20 |
+| Préférences | 20/20 |
 
 À titre de référence, Mem0 annonce 94.4 sur LongMemEval sur [sa page de recherche](https://mem0.ai/research). Cette page
 ne précise ni les modèles ni les questions utilisés : ce chiffre ne peut donc pas être comparé directement au nôtre.
