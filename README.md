@@ -32,7 +32,7 @@ has a model write the answer, citing each note it used.
 - **Plan from memory (deep)**: plans, comparisons and summaries. The question is split into several searches
   so the answer draws on many notes.
 - **Memory chat**: a chat view with history and follow-ups, in a tab or the sidebar. Each chat is also saved as a note.
-- **Only this folder**: keep a question to one folder, such as a project or a course.
+- **Search in**: keep a question to one folder, such as a project or a course.
 - **👍 / 👎**: rate an answer. AmpUp Memory learns from your ratings and gives the model short advice on later
   questions like it.
 
@@ -73,7 +73,20 @@ these steps for you. Other ways to install are in the
 - **By hand**: copy `main.js`, `manifest.json` and `styles.css` from this repository into
   `<your vault>/.obsidian/plugins/ampup-memory/`, then turn the plugin on.
 
-### 3. Choose a model
+### 3. Choose what to remember
+
+Click the brain icon. The first time, it checks that everything it needs is installed and asks which folders to
+remember. Nothing is read or sent to a model until you press **Start**.
+
+After that:
+
+- **Sync is automatic.** Notes are checked when Obsidian opens, and an edit is picked up about 15 seconds after you stop
+  typing. **Sync now** in the settings checks everything at once.
+- **The line at the top of the chat says where it is**: `Reading your notes: 20 of 61`, then `Ready`. You can ask while
+  it reads, but answers may miss things until it is done. If reading is stuck, it says why.
+- **Search in** limits one question to a folder. To change what is remembered, open Settings → AmpUp Memory.
+
+### 4. Choose a model
 
 Settings → AmpUp Memory → Model:
 
@@ -105,8 +118,9 @@ dates and timing, things that changed, preferences, and questions the history ca
 On a 120-question sample, the one we also used to find gaps, the plugin scored **96.7%** (116/120) with its
 current rules and every note read from scratch. The other results below were measured before the latest rule changes.
 
-On 120 other questions, which we had not looked at when we ran them, with every note read from scratch, the plugin
-scored **93.3%** (112/120):
+An older result, from before the current rules (22 December 2026): on 120 other questions, which we had not looked at
+when we ran them, with every note read from scratch, the plugin scored **93.3%** (112/120). We are running these
+questions again with the current rules.
 
 | Question type | Correct |
 |---|---|
@@ -124,6 +138,9 @@ which models or questions were used, so the number can't be compared directly wi
 
 [LoCoMo](https://github.com/snap-research/locomo) asks about long conversations between two people over many
 months. On a sample of 361 questions, the plugin scored **95.3%** (344/361).
+
+All of these results are from version 0.1.0. Version 0.2.0 reads notes with the same rules; it only adds an instruction on
+how answers are laid out, which has not been measured yet.
 
 ### About the cost
 
@@ -163,7 +180,7 @@ Obsidian asks plugins to state these up front.
 
 ## Settings worth knowing
 
-- **Only these folders / Excluded folders**: what gets sent to the memory.
+- **What to remember / Leave out**: what gets sent to the memory.
 - **Rebuild memory**: deletes the memory and reads the whole vault again (this costs model calls). Do this after an
   update if you want older notes read with the new rules; otherwise only new and edited notes use them.
 - **Start the server automatically**: turn it off to use an AmpUp Memory server you run yourself. In that mode the

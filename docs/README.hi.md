@@ -35,7 +35,7 @@ facts में खोजता है और एक model से जवाब �
   जाता है ताकि जवाब कई notes पर आधारित हो।
 - **Memory chat**: history और follow-up सवालों वाला chat view, किसी tab में या sidebar में। हर chat एक note के रूप
   में भी save होती है।
-- **Only this folder** (सिर्फ़ यह folder): सवाल को एक ही folder तक सीमित रखें, जैसे कोई project या course।
+- **Search in** (इसमें खोजें): सवाल को एक ही folder तक सीमित रखें, जैसे कोई project या course।
 - **👍 / 👎**: जवाब को rate करें। AmpUp Memory आपकी ratings से सीखता है और आगे मिलते-जुलते सवालों पर model को छोटी
   सलाह देता है।
 
@@ -76,7 +76,21 @@ curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh
 - **हाथ से**: इस repository से `main.js`, `manifest.json` और `styles.css` को
   `<your vault>/.obsidian/plugins/ampup-memory/` में copy करें, फिर plugin चालू करें।
 
-### 3. Model चुनें
+### 3. चुनें कि क्या याद रखना है
+
+Brain icon पर click करें। पहली बार यह जाँचता है कि ज़रूरत की हर चीज़ install है या नहीं, और पूछता है कि कौन से folders
+याद रखने हैं। जब तक आप **Start** नहीं दबाते, न कुछ पढ़ा जाता है और न किसी model को भेजा जाता है।
+
+उसके बाद:
+
+- **Sync अपने आप होता है।** Obsidian खुलने पर notes जाँचे जाते हैं, और कोई बदलाव आपके लिखना बंद करने के लगभग 15 सेकंड
+  बाद ले लिया जाता है। Settings में **Sync now** (अभी sync करें) सब कुछ एक साथ जाँचता है।
+- **Chat के सबसे ऊपर की line बताती है कि काम कहाँ तक पहुँचा**: `Reading your notes: 20 of 61`, फिर `Ready`। पढ़ते समय भी
+  आप सवाल पूछ सकते हैं, पर काम पूरा होने तक जवाबों में कुछ छूट सकता है। पढ़ना अटक जाए तो वजह भी वहीं दिखती है।
+- **Search in** (इसमें खोजें) किसी सवाल को एक folder तक सीमित रखता है। क्या याद रखना है, यह बदलने के लिए
+  Settings → AmpUp Memory खोलें।
+
+### 4. Model चुनें
 
 Settings → AmpUp Memory → Model:
 
@@ -112,6 +126,8 @@ reference answer से मिलाकर grade करता है। दि�
 120 दूसरे सवालों पर, जिन्हें run करते समय तक हमने देखा नहीं था, और हर note को शुरुआत से पढ़कर, plugin ने **93.3%**
 (112/120) स्कोर किया:
 
+यह नतीजा पुराना है: यह 22 दिसंबर 2026 का है, मौजूदा नियमों से पहले का। हम इन सवालों को मौजूदा नियमों के साथ दोबारा चला रहे हैं।
+
 | सवाल का प्रकार | सही |
 |---|---|
 | किसी एक conversation में आपकी कही बात | 18/18 |
@@ -128,6 +144,9 @@ reference answer से मिलाकर grade करता है। दि�
 
 [LoCoMo](https://github.com/snap-research/locomo) दो लोगों के बीच कई महीनों तक चली लंबी बातचीत के बारे में सवाल
 पूछता है। 361 सवालों के एक sample पर plugin ने **95.3%** (344/361) स्कोर किया।
+
+ये सभी नतीजे version 0.1.0 के हैं। Version 0.2.0 notes को उन्हीं नियमों से पढ़ता है; इसमें सिर्फ़ जवाबों के layout का एक
+निर्देश जुड़ा है, जिसे अभी मापा नहीं गया है।
 
 ### लागत के बारे में
 
@@ -169,7 +188,7 @@ Obsidian चाहता है कि plugins ये बातें पहल�
 
 ## जानने लायक settings
 
-- **Only these folders / Excluded folders** (सिर्फ़ ये folders / बाहर रखे गए folders): memory में क्या भेजा जाए।
+- **What to remember / Leave out** (क्या याद रखें / क्या छोड़ें): memory में क्या भेजा जाए।
 - **Rebuild memory** (memory दोबारा बनाएँ): memory मिटाकर पूरा vault फिर से पढ़ता है (इसमें model calls का खर्च आता
   है)। Update के बाद अगर आप चाहते हैं कि पुराने notes भी नए नियमों से पढ़े जाएँ, तो इसे चलाएँ; वरना नए नियम सिर्फ़ नए और
   edit किए गए notes पर लागू होते हैं।

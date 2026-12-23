@@ -35,7 +35,7 @@ busca nesses fatos e um modelo escreve a resposta, citando cada nota que usou.
   dividida em várias buscas para que a resposta se apoie em muitas notas.
 - **Memory chat** (chat com a memória): uma visualização de chat com histórico e perguntas de acompanhamento, em uma
   aba ou na barra lateral. Cada chat também é salvo como nota.
-- **Only this folder** (só esta pasta): limita uma pergunta a uma pasta, como um projeto ou um curso.
+- **Search in** (buscar em): limita uma pergunta a uma pasta, como um projeto ou um curso.
 - **👍 / 👎**: avalie uma resposta. O AmpUp Memory aprende com suas avaliações e dá ao modelo dicas curtas para
   perguntas parecidas no futuro.
 
@@ -76,7 +76,20 @@ passos para você. Outras formas de instalar estão no
 - **Manualmente**: copie `main.js`, `manifest.json` e `styles.css` deste repositório para
   `<your vault>/.obsidian/plugins/ampup-memory/` e ative o plugin.
 
-### 3. Escolha um modelo
+### 3. Escolha o que lembrar
+
+Clique no ícone de cérebro. Na primeira vez, ele verifica se tudo o que precisa está instalado e pergunta quais pastas
+deve lembrar. Nada é lido nem enviado a um modelo até você clicar em **Start**.
+
+Depois disso:
+
+- **A sincronização é automática.** As notas são verificadas quando o Obsidian abre, e uma edição é captada cerca de 15
+  segundos depois que você para de digitar. **Sync now** (sincronizar agora), nas configurações, verifica tudo de uma vez.
+- **A linha no topo do chat mostra o andamento**: `Reading your notes: 20 of 61` e depois `Ready`. Você pode perguntar
+  enquanto ele lê, mas pode faltar algo nas respostas até terminar. Se a leitura travar, a linha diz por quê.
+- **Search in** (buscar em) limita uma pergunta a uma pasta. Para mudar o que é lembrado, abra Settings → AmpUp Memory.
+
+### 4. Escolha um modelo
 
 Settings → AmpUp Memory → Model:
 
@@ -113,6 +126,9 @@ recentes nas regras.
 Em outras 120 perguntas, que não tínhamos visto quando as executamos, e com todas as notas lidas do zero, o plugin fez
 **93.3%** (112/120):
 
+Este resultado é mais antigo: é de 22 de dezembro de 2026, antes das regras atuais. Estamos executando essas perguntas de
+novo com as regras atuais.
+
 | Tipo de pergunta | Acertos |
 |---|---|
 | Algo que você disse em uma conversa | 18/18 |
@@ -129,6 +145,9 @@ não diz quais modelos ou perguntas foram usados, então o número não pode ser
 
 O [LoCoMo](https://github.com/snap-research/locomo) pergunta sobre conversas longas entre duas pessoas ao longo de
 muitos meses. Em uma amostra de 361 perguntas, o plugin fez **95.3%** (344/361).
+
+Todos esses resultados são da versão 0.1.0. A 0.2.0 lê as notas com as mesmas regras; ela só acrescenta uma instrução
+sobre o layout das respostas, que ainda não foi medida.
 
 ### Sobre o custo
 
@@ -170,7 +189,7 @@ O Obsidian pede que os plugins informem isso logo de início.
 
 ## Configurações que vale conhecer
 
-- **Only these folders / Excluded folders** (só estas pastas / pastas excluídas): o que é enviado para a memória.
+- **What to remember / Leave out** (o que lembrar / o que deixar de fora): o que é enviado para a memória.
 - **Rebuild memory** (reconstruir a memória): apaga a memória e lê o cofre inteiro de novo (isso gasta chamadas ao
   modelo). Faça isso depois de uma atualização se quiser que as notas antigas sejam lidas com as regras novas; caso
   contrário, só as notas novas e editadas usam essas regras.

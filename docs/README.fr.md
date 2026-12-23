@@ -37,7 +37,7 @@ cherche parmi ces faits et demande à un modèle de rédiger la réponse, en cit
   synthèses. La question est découpée en plusieurs recherches pour que la réponse s'appuie sur de nombreuses notes.
 - **Memory chat** (conversation avec la mémoire) : une vue de discussion avec historique et questions de suivi, dans
   un onglet ou dans la barre latérale. Chaque conversation est aussi enregistrée comme note.
-- **Only this folder** (uniquement ce dossier) : limitez une question à un seul dossier, par exemple un projet ou un cours.
+- **Search in** (chercher dans) : limitez une question à un seul dossier, par exemple un projet ou un cours.
 - **👍 / 👎** : notez une réponse. AmpUp Memory apprend de vos notes et donne au modèle de brefs conseils pour les
   questions similaires à venir.
 
@@ -79,7 +79,23 @@ il vous affiche ces étapes. Les autres méthodes d'installation sont décrites 
 - **À la main** : copiez `main.js`, `manifest.json` et `styles.css` de ce dépôt dans
   `<your vault>/.obsidian/plugins/ampup-memory/`, puis activez le plugin.
 
-### 3. Choisir un modèle
+### 3. Choisir ce qu'il faut retenir
+
+Cliquez sur l'icône du cerveau. La première fois, le plugin vérifie que tout le nécessaire est installé et demande quels
+dossiers retenir. Rien n'est lu ni envoyé à un modèle tant que vous n'avez pas appuyé sur **Start**.
+
+Ensuite :
+
+- **La synchronisation est automatique.** Les notes sont vérifiées à l'ouverture d'Obsidian, et une modification est prise
+  en compte environ 15 secondes après la fin de la saisie. **Sync now** (synchroniser maintenant), dans les réglages,
+  vérifie tout d'un coup.
+- **La ligne en haut du chat indique où il en est** : `Reading your notes: 20 of 61`, puis `Ready`. Vous pouvez poser des
+  questions pendant la lecture, mais les réponses peuvent être incomplètes jusqu'à la fin. Si la lecture est bloquée, la
+  ligne dit pourquoi.
+- **Search in** (chercher dans) limite une question à un dossier. Pour changer ce qui est retenu, ouvrez
+  Settings → AmpUp Memory.
+
+### 4. Choisir un modèle
 
 Paramètres → AmpUp Memory → Model :
 
@@ -117,6 +133,9 @@ mesurés avant les dernières modifications des règles.
 Sur 120 autres questions, que nous n'avions pas consultées au moment de les lancer, et avec toutes les notes lues à
 partir de zéro, le plugin a obtenu **93.3%** (112/120) :
 
+Ce résultat est plus ancien : il date du 22 décembre 2026, avant les règles actuelles. Nous relançons ces questions avec
+les règles actuelles.
+
 | Type de question | Réponses correctes |
 |---|---|
 | Quelque chose que vous avez dit dans une conversation | 18/18 |
@@ -133,6 +152,9 @@ ne précise ni les modèles ni les questions utilisés : ce chiffre ne peut donc
 
 [LoCoMo](https://github.com/snap-research/locomo) porte sur de longues conversations entre deux personnes, étalées sur
 de nombreux mois. Sur un échantillon de 361 questions, le plugin a obtenu **95.3%** (344/361).
+
+Tous ces résultats ont été obtenus avec la version 0.1.0. La version 0.2.0 lit les notes avec les mêmes règles ; elle
+ajoute seulement une consigne de mise en page des réponses, qui n'a pas encore été mesurée.
 
 ### À propos du coût
 
@@ -175,7 +197,7 @@ Obsidian demande aux plugins de le déclarer d'emblée.
 
 ## Paramètres utiles
 
-- **Only these folders / Excluded folders** (uniquement ces dossiers / dossiers exclus) : ce qui est envoyé à la
+- **What to remember / Leave out** (ce qu'il faut retenir / ce qu'il faut laisser de côté) : ce qui est envoyé à la
   mémoire.
 - **Rebuild memory** (reconstruire la mémoire) : supprime la mémoire et relit tout le coffre (ce qui entraîne des
   appels au modèle). Faites-le après une mise à jour si vous voulez que les anciennes notes soient lues avec les

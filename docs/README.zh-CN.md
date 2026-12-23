@@ -26,7 +26,7 @@
 - **Ask memory**（询问记忆）：快速提一个问题，根据你的笔记作答，并附上所用笔记的 `[[links]]`。
 - **Plan from memory (deep)**（基于记忆做规划，深度模式）：计划、对比和总结。问题会被拆成多次检索，让回答能综合许多条笔记。
 - **Memory chat**（记忆聊天）：带历史记录、可以追问的聊天视图，可放在标签页或侧边栏中。每次聊天也会保存为一条笔记。
-- **Only this folder**（仅限此文件夹）：把问题限定在一个文件夹内，例如某个项目或某门课程。
+- **Search in**（搜索范围）：把问题限定在一个文件夹内，例如某个项目或某门课程。
 - **👍 / 👎**：给回答打分。AmpUp Memory 会从你的评分中学习，之后遇到类似问题时给模型一些简短的建议。
 
 ### 它会留意什么
@@ -58,7 +58,17 @@ curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh
 - **手动安装**：把本仓库中的 `main.js`、`manifest.json` 和 `styles.css` 复制到
   `<your vault>/.obsidian/plugins/ampup-memory/`，然后启用插件。
 
-### 3. 选择模型
+### 3. 选择要记住的内容
+
+点击大脑图标。首次打开时，插件会检查所需的程序是否都已安装，并询问要记住哪些文件夹。在你按下 **Start** 之前，不会读取任何笔记，也不会向模型发送任何内容。
+
+之后：
+
+- **同步是自动的。** 打开 Obsidian 时会检查笔记；编辑内容会在你停止输入约 15 秒后同步。设置中的 **Sync now**（立即同步）会一次检查所有笔记。
+- **聊天顶部的一行会显示进度**：先是 `Reading your notes: 20 of 61`，然后是 `Ready`。读取期间也可以提问，但在完成之前，回答可能会有遗漏。如果读取卡住，这里会说明原因。
+- **Search in**（搜索范围）把一个问题限定在某个文件夹内。要更改记住的内容，请打开 Settings → AmpUp Memory。
+
+### 4. 选择模型
 
 设置 → AmpUp Memory → Model：
 
@@ -84,6 +94,8 @@ curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh
 
 在另外 120 道题上，插件得分为 **93.3%** (112/120)。运行之前我们没有看过这些题，所有笔记也都是从零开始读取的：
 
+这是较早的结果，测于 2026 年 12 月 22 日，早于当前规则。我们正在用当前规则重新运行这些题目。
+
 | 题型 | 答对 |
 |---|---|
 | 你在某一段对话中说过的事 | 18/18 |
@@ -98,6 +110,8 @@ curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh
 ### LoCoMo
 
 [LoCoMo](https://github.com/snap-research/locomo) 针对两个人之间持续数月的长对话提问。在 361 道题的样本上，插件得分为 **95.3%** (344/361)。
+
+以上所有结果均在 0.1.0 版本上测得。0.2.0 读取笔记的规则相同，只增加了一条关于回答排版的指令，其影响尚未测量。
 
 ### 关于成本
 
@@ -121,7 +135,7 @@ Obsidian 要求插件事先说明以下内容。
 
 ## 值得了解的设置
 
-- **Only these folders / Excluded folders**（仅包含这些文件夹 / 排除的文件夹）：决定哪些内容会进入记忆。
+- **What to remember / Leave out**（要记住的内容 / 要排除的内容）：决定哪些内容会进入记忆。
 - **Rebuild memory**（重建记忆）：删除记忆并重新读取整个库（这会产生模型调用费用）。更新插件后，如果想让旧笔记也按新规则读取，就执行一次；否则只有新增和编辑过的笔记会使用新规则。
 - **Start the server automatically**（自动启动服务器）：关闭后可使用你自己运行的 AmpUp Memory 服务器。在这种模式下，插件只负责提问，不会发送笔记。
 

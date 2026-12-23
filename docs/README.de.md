@@ -37,7 +37,7 @@ Plugin diese Fakten und lässt ein Modell die Antwort schreiben, mit Verweis auf
   Die Frage wird in mehrere Suchen aufgeteilt, damit die Antwort auf viele Notizen zurückgreift.
 - **Memory chat** (Gedächtnis-Chat): eine Chat-Ansicht mit Verlauf und Rückfragen, in einem Tab oder in der
   Seitenleiste. Jeder Chat wird außerdem als Notiz gespeichert.
-- **Only this folder** (nur dieser Ordner): eine Frage auf einen Ordner beschränken, etwa auf ein Projekt oder einen Kurs.
+- **Search in** (suchen in): eine Frage auf einen Ordner beschränken, etwa auf ein Projekt oder einen Kurs.
 - **👍 / 👎**: eine Antwort bewerten. AmpUp Memory lernt aus Ihren Bewertungen und gibt dem Modell bei späteren,
   ähnlichen Fragen kurze Hinweise.
 
@@ -78,7 +78,21 @@ zeigt es Ihnen diese Schritte an. Weitere Installationswege stehen in der
 - **Von Hand**: `main.js`, `manifest.json` und `styles.css` aus diesem Repository nach
   `<your vault>/.obsidian/plugins/ampup-memory/` kopieren und das Plugin dann aktivieren.
 
-### 3. Ein Modell wählen
+### 3. Auswählen, was gemerkt werden soll
+
+Klicken Sie auf das Gehirn-Symbol. Beim ersten Mal prüft das Plugin, ob alles Nötige installiert ist, und fragt, welche
+Ordner es sich merken soll. Bevor Sie **Start** drücken, wird nichts gelesen und nichts an ein Modell gesendet.
+
+Danach gilt:
+
+- **Der Abgleich läuft automatisch.** Notizen werden geprüft, wenn Obsidian startet; eine Änderung wird etwa 15 Sekunden
+  nach dem letzten Tastendruck übernommen. **Sync now** (jetzt abgleichen) in den Einstellungen prüft alles auf einmal.
+- **Die Zeile oben im Chat zeigt den Stand**: erst `Reading your notes: 20 of 61`, dann `Ready`. Sie können schon
+  währenddessen fragen, aber bis zum Ende können Antworten lückenhaft sein. Hängt das Einlesen, steht dort der Grund.
+- **Search in** (suchen in) beschränkt eine Frage auf einen Ordner. Was gemerkt wird, ändern Sie unter
+  Settings → AmpUp Memory.
+
+### 4. Ein Modell wählen
 
 Einstellungen → AmpUp Memory → Model:
 
@@ -116,6 +130,9 @@ Regeländerungen gemessen.
 Bei 120 anderen Fragen, die wir uns vor dem Lauf nicht angesehen hatten und für die jede Notiz von Grund auf neu
 eingelesen wurde, erreichte das Plugin **93.3%** (112/120):
 
+Dieses Ergebnis ist älter: Es stammt vom 22. Dezember 2026, aus der Zeit vor den aktuellen Regeln. Wir lassen diese
+Fragen gerade mit den aktuellen Regeln noch einmal laufen.
+
 | Fragetyp | Richtig |
 |---|---|
 | Etwas, das Sie in einer Unterhaltung gesagt haben | 18/18 |
@@ -132,6 +149,9 @@ nicht, welche Modelle oder Fragen verwendet wurden, daher lässt sich die Zahl n
 
 [LoCoMo](https://github.com/snap-research/locomo) fragt nach langen Unterhaltungen zwischen zwei Personen über viele
 Monate. Bei einer Stichprobe von 361 Fragen erreichte das Plugin **95.3%** (344/361).
+
+Alle diese Ergebnisse stammen von Version 0.1.0. Version 0.2.0 liest Notizen nach denselben Regeln; neu ist nur eine
+Anweisung zum Layout der Antworten, die noch nicht gemessen wurde.
 
 ### Zu den Kosten
 
@@ -174,7 +194,7 @@ Obsidian verlangt von Plugins, das vorab offenzulegen.
 
 ## Wichtige Einstellungen
 
-- **Only these folders / Excluded folders** (nur diese Ordner / ausgeschlossene Ordner): was an das Gedächtnis
+- **What to remember / Leave out** (was gemerkt wird / was ausgelassen wird): was an das Gedächtnis
   gesendet wird.
 - **Rebuild memory** (Gedächtnis neu aufbauen): löscht das Gedächtnis und liest den ganzen Vault neu ein (das kostet
   Modellaufrufe). Tun Sie das nach einem Update, wenn auch ältere Notizen mit den neuen Regeln gelesen werden sollen;
