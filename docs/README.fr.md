@@ -115,7 +115,7 @@ Sur un échantillon de 120 questions, celui qui nous a aussi servi à repérer l
 
 | | Réponses correctes | Coût approx. par question |
 |---|---|---|
-| **AmpUp Memory pour Obsidian** | **95.8%** (115/120) | **~$0.25** |
+| **AmpUp Memory pour Obsidian** | **95.8%** (115/120) | **~$0.60** |
 | Historique complet dans le prompt (sans mémoire) | 96.7% (116/120) | ~$0.50 |
 
 Les deux lignes proviennent de nos propres exécutions, avec le même modèle pour répondre. Les réponses du plugin
@@ -148,6 +148,10 @@ sans l'évaluation des réponses. Dans LongMemEval, chaque question arrive avec 
 environ 50 conversations pour chacune. Dans un vrai coffre, les notes sont lues une fois, puis seules les notes
 nouvelles ou modifiées le sont : la plupart des questions ne coûtent que la réponse. Avec l'historique complet dans le
 prompt, on paie tout l'historique à chaque question, et ce coût augmente avec la taille du coffre.
+
+Pour le plugin, nous avons enregistré les tokens de 44 questions : lire un historique coûte environ $0.43, une seule
+fois, et chaque réponse environ $0.17. Les ~$0.60 correspondent donc à un historique sur lequel on ne pose qu'une seule
+question. Le chiffre de l'historique complet est estimé d'après la longueur du texte.
 
 Les scripts utilisés se trouvent dans [`evals/`](../evals) ; les jeux de données se téléchargent séparément.
 

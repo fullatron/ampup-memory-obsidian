@@ -17,7 +17,7 @@ out=$(cd "$1" && pwd) || exit 1; here=$(cd "$(dirname "$0")/../.." && pwd)
 WORKERS=${WORKERS:-3}; PASSES=${PASSES:-2}
 free_pct() { memory_pressure 2>/dev/null | awk -F': ' '/free percentage/ {gsub("%","",$2); print $2}'; }
 # Claude Code answers a one-word prompt, or we are rate-limited / offline: then wait, instead of extracting nothing.
-claude_ok() { echo "Reply with the word ok." | claude -p --model haiku --tools "" --strict-mcp-config --setting-sources "" \
+claude_ok() { echo "Reply with the word ok." | claude -p --model claude-haiku-5-5 --tools "" --strict-mcp-config --setting-sources "" \
   --settings '{"disableAllHooks":true}' --no-session-persistence >/dev/null 2>&1; }
 say() { echo "$(date '+%d %H:%M') $*"; }
 mkdir -p "$out/answers"; rows=$(node -e 'for (const q of require(process.argv[1])) console.log(q.id + "|" + q.vault)' "$out/questions.json")
@@ -40,7 +40,7 @@ worker() {
       [ "${FRESH:-0}" = 1 ] && rm -rf "$vault/.ampup-memory"
       say "[w$k] start $id (pass $pass, $(free_pct)% memory free)"
       ( cd "$out" && WAIT_EXTRACTED=${WAIT_MINUTES:-90} OUT="$ans" nice -n 15 node "$here/scripts/harness/run.js" "$vault" "$ask" > "$out/$id.log" 2>&1 )
-      pkill -f "serve org [0-9]* --local $vault" 2>/dev/null # never leave its server behind
+      pkill -f "serve org [0-9]* --local $vault/" 2>/dev/null # never leave its server behind (the slash: "abc" must not match "abc_abs")
       status=$(grep -E '^\[(extracted|gave up)' "$out/$id.log" | tail -1)
       # An answer from a half-extracted memory isn't a fair test: keep it aside and retry on the next pass.
       case "$status" in "[gave up"*) [ $pass -lt "$PASSES" ] && mv "$ans" "$ans.partial" 2>/dev/null;; esac

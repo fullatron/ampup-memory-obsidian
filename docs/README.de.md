@@ -114,7 +114,7 @@ Auf einer Stichprobe von 120 Fragen, mit der wir auch Lücken gesucht haben:
 
 | | Richtig | Ungefähre Kosten pro Frage |
 |---|---|---|
-| **AmpUp Memory für Obsidian** | **95.8%** (115/120) | **~$0.25** |
+| **AmpUp Memory für Obsidian** | **95.8%** (115/120) | **~$0.60** |
 | Gesamter Verlauf im Prompt (ohne Gedächtnis) | 96.7% (116/120) | ~$0.50 |
 
 Beide Zeilen stammen aus unseren eigenen Läufen mit demselben Antwortmodell. Die Antworten des Plugins beruhen hier auf
@@ -147,6 +147,10 @@ Verlaufs, aber ohne die Bewertung der Antworten. In LongMemEval bringt jede Frag
 das Plugin für jede Frage rund 50 Unterhaltungen. In einem echten Vault werden die Notizen einmal gelesen und danach nur
 noch neue oder geänderte Notizen, sodass die meisten Fragen nur die Antwort kosten. Mit dem gesamten Verlauf im Prompt
 zahlt man bei jeder Frage für den kompletten Verlauf, und diese Kosten wachsen mit dem Vault.
+
+Für das Plugin haben wir die Tokens von 44 Fragen protokolliert: Einen Verlauf einzulesen kostet einmalig etwa $0.43,
+jede Antwort etwa $0.17. Die ~$0.60 gelten also für einen Verlauf, zu dem nur eine Frage gestellt wird. Der Wert für den
+gesamten Verlauf ist aus der Textlänge geschätzt.
 
 Die verwendeten Skripte liegen in [`evals/`](../evals); die Datensätze werden separat heruntergeladen.
 

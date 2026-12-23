@@ -106,7 +106,7 @@ On a 120-question sample, the one we also used to find gaps:
 
 | | Correct | Approx. cost per question |
 |---|---|---|
-| **AmpUp Memory for Obsidian** | **95.8%** (115/120) | **~$0.25** |
+| **AmpUp Memory for Obsidian** | **95.8%** (115/120) | **~$0.60** |
 | Full history in the prompt (no memory) | 96.7% (116/120) | ~$0.50 |
 
 Both rows are our own runs with the same answering model. The plugin's answers here used facts extracted by an earlier
@@ -138,6 +138,10 @@ Cost is an estimate of the API cost per question at list prices, including readi
 grading. In LongMemEval every question comes with its own history, so the plugin reads about 50 conversations for each
 one. In a real vault the notes are read once, then only new or changed notes, so most questions only pay for the
 answer. Full history in the prompt pays for the whole history on every question, and that cost grows with the vault.
+
+For the plugin, we logged the tokens of 44 questions: reading a history costs about $0.43, once, and each answer about
+$0.17. So the ~$0.60 is for a history that gets a single question. The full-history figure is estimated from the
+length of the text.
 
 The scripts we used are in [`evals/`](evals); the datasets are downloaded separately.
 

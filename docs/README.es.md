@@ -111,7 +111,7 @@ Con una muestra de 120 preguntas, la misma que usamos también para encontrar ca
 
 | | Aciertos | Coste aprox. por pregunta |
 |---|---|---|
-| **AmpUp Memory para Obsidian** | **95.8%** (115/120) | **~$0.25** |
+| **AmpUp Memory para Obsidian** | **95.8%** (115/120) | **~$0.60** |
 | Historial completo en el prompt (sin memoria) | 96.7% (116/120) | ~$0.50 |
 
 Ambas filas son ejecuciones nuestras con el mismo modelo para responder. Las respuestas del plugin en esta tabla usaron
@@ -145,6 +145,10 @@ pero no la calificación. En LongMemEval cada pregunta trae su propio historial,
 conversaciones para cada una. En una bóveda real, las notas se leen una vez y después solo las nuevas o modificadas, de
 modo que la mayoría de las preguntas solo pagan la respuesta. Con el historial completo en el prompt se paga todo el
 historial en cada pregunta, y ese coste crece con la bóveda.
+
+Para el plugin registramos los tokens de 44 preguntas: leer un historial cuesta unos $0.43, una sola vez, y cada
+respuesta unos $0.17. Es decir, los ~$0.60 corresponden a un historial al que se le hace una sola pregunta. La cifra del
+historial completo es una estimación a partir de la longitud del texto.
 
 Los scripts que usamos están en [`evals/`](../evals); los conjuntos de datos se descargan aparte.
 

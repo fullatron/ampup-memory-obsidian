@@ -18,11 +18,11 @@ Download `longmemeval_s_cleaned.json` from [LongMemEval](https://github.com/xiao
 
 ```sh
 # one vault per question: each chat session becomes a dated note in History/
-CLAUDE_MODEL=opus EXTRACT_MODEL=haiku \
+CLAUDE_MODEL=claude-opus-5-5 EXTRACT_MODEL=claude-haiku-5-5 \
   node evals/longmemeval/build.js evals/longmemeval/runs/longmemeval_s_cleaned.json evals/longmemeval/runs/mine <question id>...
 
 # read, ask and grade each vault; safe to stop and start again
-AS_OF=1 WORKERS=2 JUDGE_MODEL=opus sh evals/longmemeval/run-headless.sh evals/longmemeval/runs/mine
+AS_OF=1 WORKERS=2 JUDGE_MODEL=claude-opus-5-5 sh evals/longmemeval/run-headless.sh evals/longmemeval/runs/mine
 
 # optional: compare question by question with other systems' per-question CSVs (task_id,correct)
 node evals/longmemeval/compare.js evals/longmemeval/runs/mine <dir with CSVs>

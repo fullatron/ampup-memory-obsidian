@@ -557,6 +557,7 @@ module.exports = class AmpUpMemory extends Plugin {
     const env = Object.assign({}, process.env);
     for (const k of Object.keys(env)) if (/^(ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|CLAUDECODE|CLAUDE_CODE_ENTRYPOINT)$/.test(k)) delete env[k];
     env.PATH = [path.dirname(bin), "/opt/homebrew/bin", "/usr/local/bin", env.PATH || ""].join(":"); // the CLI may be a node script
+    env.DISABLE_PROMPT_CACHING = "1"; // every call sends a new prompt, so storing it for reuse only doubles its input price
     env.AMPUP_MEMORY_HOOKS = "off"; // disableAllHooks doesn't reach the AmpUp plugin's hooks when managed settings enable it
     return new Promise((res, rej) => {
       const c = spawn(bin, args, { env, cwd: os.tmpdir(), stdio: ["pipe", "pipe", "pipe"] });
