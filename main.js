@@ -131,7 +131,26 @@ const pick = (fm, keys) => { for (const k of keys) if (fm && fm[k] != null && St
 
 // Where the AmpUp Memory server comes from. The plugin never bundles it: you install it once, from its own repo.
 const REPO_URL = "https://github.com/A79-ai/ampup-memory";
-const INSTALL_CMD = "curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh | sh";
+// v0.2.49 removed the search over facts alone that answers are built on, so the plugin asks for the version it was tested
+// with, in a folder of its own: an AmpUp Memory installed for something else is neither used by mistake nor replaced.
+const SERVER_VERSION = "v0.2.43", LAST_SERVER_PATCH = 48; // works with v0.2.43 to v0.2.48
+const SERVER_DIR = ".ampup-memory-obsidian"; // in the home folder
+const INSTALL_CMD = `curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/${SERVER_VERSION}/install.sh | AMPUP_MEMORY_VERSION=${SERVER_VERSION} AMPUP_MEMORY_INSTALL_DIR="$HOME/${SERVER_DIR}" sh`;
+const serverVersions = {}; // by path and time of change, so each binary is asked once
+function serverVersion(file) {
+  const key = file + require("fs").statSync(file).mtimeMs;
+  if (!(key in serverVersions)) {
+    let out = ""; try { out = String(require("child_process").execFileSync(file, ["--version"], { timeout: 10000, stdio: ["ignore", "pipe", "ignore"] })); } catch {}
+    serverVersions[key] = (out.match(/\d+\.\d+\.\d+/) || [""])[0];
+  }
+  return serverVersions[key];
+}
+// A build that names no version is taken at its word: whoever made it knows what it is.
+function serverFits(version) {
+  if (!version) return true;
+  const [major, minor, patch] = version.split(".").map(Number);
+  return major === 0 && minor === 2 && patch >= Number(SERVER_VERSION.split(".")[2]) && patch <= LAST_SERVER_PATCH;
+}
 class MissingServer extends Error {}
 const split = (v) => (v || "").split(String(v).includes("\n") ? "\n" : ",").map((x) => x.trim().replace(/^\/+|\/+$/g, "")).filter(Boolean);
 const count = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -249,11 +268,14 @@ module.exports = class AmpUpMemory extends Plugin {
     const ok = (f) => { try { fs.accessSync(f, fs.constants.X_OK); return fs.statSync(f).isFile(); } catch { return false; } };
     if (s.binaryPath) {
       const f = s.binaryPath.replace(/^~/, os.homedir());
-      if (ok(f)) return f;
-      throw new MissingServer(`no ampup-memory binary at ${f}`);
+      if (!ok(f)) throw new MissingServer(`no ampup-memory binary at ${f}`);
+      if (!serverFits(serverVersion(f))) throw new MissingServer(`${f} is version ${serverVersion(f)}, which this plugin can't use; it needs ${SERVER_VERSION}`);
+      return f;
     }
-    const dirs = [path.join(os.homedir(), ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin", ...(process.env.PATH || "").split(path.delimiter)];
-    for (const d of dirs) { const f = path.join(d, "ampup-memory"); if (d && ok(f)) return f; }
+    let other = "";
+    const dirs = [path.join(os.homedir(), SERVER_DIR), path.join(os.homedir(), ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin", ...(process.env.PATH || "").split(path.delimiter)];
+    for (const d of dirs) { const f = path.join(d, "ampup-memory"); if (!d || !ok(f)) continue; if (serverFits(serverVersion(f))) return f; other = other || serverVersion(f); }
+    if (other) throw new MissingServer(`the AmpUp Memory server found is version ${other}, which this plugin can't use; it needs ${SERVER_VERSION}`);
     throw new MissingServer("the AmpUp Memory server isn't installed");
   }
 
@@ -351,6 +373,7 @@ module.exports = class AmpUpMemory extends Plugin {
     for (const k of Object.keys(env)) if (/^(AMPUP_MEMORY_|MEMSTORE_)/.test(k)) delete env[k];
     Object.assign(env, {
       AMPUP_MEMORY_AUTOSTART: "0", AMPUP_MEMORY_CLIENT_UPDATE: "off", AMPUP_MEMORY_TELEMETRY: "off",
+      AMPUP_MEMORY_MODEL_CACHE: "off", // otherwise the server keeps the model's replies, drawn from the notes, in ~/.cache
       AMPUP_MEMORY_EMBED: "local", AMPUP_MEMORY_COMPILE: "off", AMPUP_MEMORY_JUDGE: "off",
       AMPUP_MEMORY_EXTRACT_GOAL_BLIND: "1", // read notes for facts: from v0.2.47 the server doesn't unless told to
       AMPUP_MEMORY_EXTRACT_SESSIONS: "off", // questions and answers teach advice, but are never read back as facts
@@ -848,6 +871,8 @@ module.exports = class AmpUpMemory extends Plugin {
     const today = opts.today ? new Date(String(opts.today).replace(/^(\d{4})\/(\d{2})\/(\d{2}).*$/, "$1-$2-$3")) : new Date();
     const now = isNaN(today) ? Date.now() : today.getTime() + 86399000;
     const res = await this.post("/search", { data: queries.map((q, i) => [i, q, k, micros(now), 1200]) });
+    if ((res.data || []).some((row) => row[1] && !Array.isArray(row[1]))) // a server started outside the plugin
+      throw new Error(`the memory server at ${s.serverUrl} is a newer version than this plugin can use; it needs ${SERVER_VERSION}`);
     const byEpisode = Object.fromEntries(Object.entries(this.notes).flatMap(([p, n]) => (n.episodes || [n.episode]).map((e) => [e, p])));
     const noteOf = (h) => byEpisode[(h.source_episodes || [])[0]];
     const inFolder = (h) => !folder || (noteOf(h) || "").startsWith(folder + "/");
@@ -1115,7 +1140,7 @@ class ChatView extends ItemView {
         if (!good) { ok = false; r.createEl("button", { text: label }).onclick = act; }
       };
       let e = ""; try { pl.findBinary(); } catch (x) { e = x.message; }
-      line(!e, e ? "The memory server isn't installed. It runs on this computer." : "Memory server installed", "How to install", () => new SetupModal(pl).open());
+      line(!e, e ? (/version/.test(e) ? e[0].toUpperCase() + e.slice(1) + "." : "The memory server isn't installed. It runs on this computer.") : "Memory server installed", "How to install", () => new SetupModal(pl).open());
       if (s.provider === "claude-code") {
         e = ""; try { pl.claudeBin(); } catch (x) { e = x.message; }
         line(!e, e ? "Claude Code isn't installed. Install it and sign in, or use an API key." : "Claude Code installed. It uses your Claude account, so no key is needed.", "Use an API key", () => pl.openSettings());
@@ -1374,7 +1399,7 @@ class SettingsTab extends PluginSettingTab {
     heading("Memory server");
     text("Server URL", "Where the AmpUp Memory server listens", "serverUrl");
     new Setting(into).setName("Start the server automatically").addToggle((t) => t.setValue(s.autoStart).onChange(async (v) => { s.autoStart = v; await this.plugin.save(); }));
-    text("Server binary", "Path to the ampup-memory binary; leave empty to find it in ~/.local/bin or on PATH", "binaryPath");
+    text("Server binary", "Path to the ampup-memory binary; leave empty to find it by itself", "binaryPath");
     text("Memory folder", "Where the memory is stored; default is .ampup-memory inside the vault", "storeDir");
     text("Parallel extraction calls", "Keep within your provider's concurrency limit", "extractParallel");
     heading("Notes");
@@ -1417,7 +1442,7 @@ class SetupModal extends Modal {
     code.createEl("code", { text: INSTALL_CMD });
     const copy = code.createEl("button", { text: "Copy", cls: "amc-ghost" });
     copy.onclick = () => { navigator.clipboard.writeText(INSTALL_CMD); copy.setText("Copied"); setTimeout(() => copy.setText("Copy"), 1200); };
-    contentEl.createEl("p", { cls: "amc-muted", text: "It installs to ~/.local/bin, which this plugin checks. If you put it somewhere else, set its path under Settings → AmpUp Memory → Advanced settings → Server binary." });
+    contentEl.createEl("p", { cls: "amc-muted", text: "It installs to ~/" + SERVER_DIR + ", a folder only this plugin uses, so you can ignore what it says about your PATH and next steps. If you put it somewhere else, set its path under Settings → AmpUp Memory → Advanced settings → Server binary." });
     const row = contentEl.createDiv("ampup-setup-row");
     row.createEl("button", { text: "Open AmpUp Memory on GitHub" }).onclick = () => window.open(REPO_URL);
     const retry = row.createEl("button", { text: "I've installed it, start", cls: "mod-cta" });

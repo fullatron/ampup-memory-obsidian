@@ -69,6 +69,20 @@ const tests = {
     fs.mkdirSync(path.join(dir, "Inbox")); assert.throws(() => p.prepare(), /already holds other files/);
     fs.writeFileSync(path.join(dir, "server.log"), ""); p.prepare(); // our own store
   },
+  async "only a server version the plugin works with is used"() {
+    const home = tmp(), was = [process.env.HOME, process.env.PATH], p = make(), q = p.settings;
+    const put = (dir, v) => { const f = path.join(home, dir, "ampup-memory"); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, `#!/bin/sh\necho "ampup-memory ${v}"\n`, { mode: 0o755 }); return f; };
+    process.env.HOME = home; process.env.PATH = path.join(home, "a") + ":" + path.join(home, "b");
+    try {
+      const newer = put("a", "v0.2.50"), find = () => p.findBinary();
+      if (!["/opt/homebrew/bin", "/usr/local/bin"].some((d) => fs.existsSync(path.join(d, "ampup-memory")))) assert.throws(find, /version 0\.2\.50.*needs v0\.2\.43/);
+      const good = put("b", "v0.2.48"); assert.equal(find(), good); // passes over the newer one
+      const own = put(".ampup-memory-obsidian", "v0.2.43"); assert.equal(find(), own);
+      q.binaryPath = newer; assert.throws(find, /can't use/);
+      q.binaryPath = put("c", "dev build"); assert.equal(find(), q.binaryPath);
+      q.binaryPath = path.join(home, "none"); assert.throws(find, /no ampup-memory binary/);
+    } finally { [process.env.HOME, process.env.PATH] = was; }
+  },
   async "ready only when the server has saved the facts, not when notes are sent"() {
     const store = tmp(), log = path.join(store, "server.log"), old = "extracted org: 9 episodes, 1 facts\n"; fs.writeFileSync(log, old);
     const p = make({ store, child: {}, phase: "up to date", seen: new Set(["a.md"]), showStatus() {}, notes: { "a.md": {}, "b.md": {} }, reading: { offset: old.length, want: 2, notes: 2 } });

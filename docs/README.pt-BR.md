@@ -6,9 +6,23 @@
 
 Pergunte qualquer coisa ao seu segundo cérebro e receba respostas com links para as notas de onde elas vieram.
 
-Muita gente usa o Obsidian como segundo cérebro: um só lugar para o que pensa, aprende, faz e guarda. O AmpUp Memory lê
-esse lugar do jeito que você esperaria de um bom assistente, e guarda tudo na memória. O que quer que você mantenha no
-seu cofre, dá para perguntar sobre isso:
+O AmpUp Memory lê as notas que você escolher e guarda o que elas dizem como fatos com data. Assim ele sabe o que
+aconteceu e quando, e qual versão de um fato está valendo. Um exemplo em um cofre de demonstração inventado: uma nota
+diária diz que o contrato de aluguel foi assinado em 4 de agosto por 1.450 EUR. Outra diz que o proprietário mandou um
+e-mail em 1º de outubro avisando que seriam 1.520 EUR a partir de janeiro. Uma terceira diz que, em 10 de outubro, ficou
+combinado manter 1.450 EUR até agosto de 2028. À pergunta "Quanto vai ser meu aluguel no ano que vem?", o plugin
+responde 1.450 EUR, traz links para as três notas e explica que o aumento não vai valer.
+
+![Memory chat no Obsidian: uma pergunta sobre o aluguel, respondida a partir de três notas diárias, com links para cada uma](images/chat.png)
+
+Este plugin roda o **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)**, um servidor de memória de código aberto,
+na sua própria máquina. O AmpUp Memory transforma suas notas em fatos com data. Quando você faz uma pergunta, o plugin
+busca nesses fatos e um modelo escreve a resposta, citando cada nota que usou.
+
+> ⭐ Se isto for útil, [dê uma estrela ao AmpUp Memory no GitHub](https://github.com/A79-ai/ampup-memory). É o motor
+> que faz a parte de lembrar.
+
+Dá para perguntar sobre qualquer coisa que você guarde no seu cofre:
 
 - **O que aconteceu e quando**: notas diárias, diários, registros.
 - **O que foi decidido e o que ainda está em aberto**: trabalho, projetos, reuniões, as pessoas com quem você trabalha.
@@ -19,13 +33,6 @@ seu cofre, dá para perguntar sobre isso:
 
 Ele também funciona cruzando tudo isso: "O que aprendi desde que comecei este projeto?", "O que planejei para este mês,
 e o que aconteceu de fato?" ou simplesmente "O que minhas notas dizem sobre isso?"
-
-Este plugin roda o **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)**, um servidor de memória de código aberto,
-na sua própria máquina. O AmpUp Memory transforma suas notas em fatos com data. Quando você faz uma pergunta, o plugin
-busca nesses fatos e um modelo escreve a resposta, citando cada nota que usou.
-
-> ⭐ Se isto for útil, [dê uma estrela ao AmpUp Memory no GitHub](https://github.com/A79-ai/ampup-memory). É o motor
-> que faz a parte de lembrar.
 
 ## O que você pode fazer
 
@@ -55,6 +62,15 @@ busca nesses fatos e um modelo escreve a resposta, citando cada nota que usou.
 Notas com `source`, `url`, `creator` ou `author` no frontmatter são tratadas como conteúdo salvo de outra pessoa:
 os fatos delas são sobre os lugares e assuntos que abordam, não sobre você.
 
+## O que você precisa
+
+- **Obsidian no macOS ou no Linux.** O plugin não funciona no Windows nem no celular.
+- **Um modelo.** O Claude Code (a ferramenta de linha de comando `claude`) com login feito, ou uma chave de API do
+  Claude ou de um provedor compatível com a OpenAI.
+
+O texto das notas que você escolher lembrar é enviado a esse provedor de modelo.
+[Antes de instalar](#before-you-install) lista tudo o que o plugin faz fora do Obsidian.
+
 ## Instalação
 
 ### 1. Instale o servidor do AmpUp Memory (uma vez só)
@@ -62,21 +78,44 @@ os fatos delas são sobre os lugares e assuntos que abordam, não sobre você.
 macOS ou Linux:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/v0.2.43/install.sh | AMPUP_MEMORY_VERSION=v0.2.43 AMPUP_MEMORY_INSTALL_DIR="$HOME/.ampup-memory-obsidian" sh
 ```
 
-Ele instala o `ampup-memory` em `~/.local/bin`, onde o plugin procura. Se o plugin não o encontrar, ele abre estes
-passos para você. Outras formas de instalar estão no
-[README do AmpUp Memory](https://github.com/A79-ai/ampup-memory#other-ways-to-install).
+Ele instala o AmpUp Memory v0.2.43, a versão com que este plugin foi testado, em `~/.ampup-memory-obsidian`, uma pasta que
+só este plugin usa. Se você já tem o AmpUp Memory, ele não é alterado. Versões mais novas, a partir da v0.2.49, ainda não
+funcionam com o plugin. Você pode ignorar o que o instalador diz sobre o PATH e os próximos passos. Se o plugin não
+encontrar o servidor, ele abre estes passos para você.
 
 ### 2. Instale o plugin
 
-- **Com o [BRAT](https://github.com/TfTHacker/obsidian42-brat)**: adicione a URL deste repositório como plugin beta
-  (é preciso haver uma [release publicada](../../../releases)).
-- **Manualmente**: copie `main.js`, `manifest.json` e `styles.css` deste repositório para
-  `<your vault>/.obsidian/plugins/ampup-memory/` e ative o plugin.
+O plugin ainda não está no diretório de plugins da comunidade do Obsidian, então instale de uma destas duas formas:
 
-### 3. Escolha o que lembrar
+- **Com o [BRAT](https://github.com/TfTHacker/obsidian42-brat)**: adicione um plugin beta e cole
+  `https://github.com/A79-ai/ampup-memory-obsidian`.
+- **Manualmente**: baixe `main.js`, `manifest.json` e `styles.css` da
+  [release mais recente](https://github.com/A79-ai/ampup-memory-obsidian/releases/latest) e coloque os três em
+  `<your vault>/.obsidian/plugins/ampup-memory/`.
+
+Depois, confira se o AmpUp Memory está ativado em Settings → Community plugins (Configurações → Plugins da comunidade).
+
+### 3. Escolha um modelo
+
+O plugin começa com **My signed-in Claude (no key)**, que usa o Claude Code. Se a ferramenta de linha de comando
+`claude` estiver instalada e com login feito, não é preciso mudar nada. Para usar uma chave de API no lugar, abra
+Settings → AmpUp Memory → Model e escolha um provedor:
+
+| Provedor | O que você precisa |
+|---|---|
+| My signed-in Claude (no key) | A ferramenta de linha de comando `claude`, com login feito |
+| Claude API key | Uma chave de API da Anthropic |
+| OpenAI-compatible API key | Uma chave e uma URL base da OpenAI, OpenRouter, Gemini ou qualquer API compatível |
+
+Um modelo lê suas notas e as transforma em fatos; outro escreve as respostas. Com o Claude, o plugin começa com o Claude
+Haiku lendo e o Claude Opus respondendo, que é a combinação que usamos nos testes. Com um provedor compatível com a
+OpenAI, um único modelo faz as duas coisas, a menos que você defina um modelo de extração. Ler um cofre grande com um
+modelo grande custa muitas vezes mais.
+
+### 4. Escolha o que lembrar
 
 Clique no ícone de cérebro. Na primeira vez, ele verifica se tudo o que precisa está instalado e pergunta quais pastas
 deve lembrar. Nada é lido nem enviado a um modelo até você clicar em **Start**.
@@ -88,21 +127,6 @@ Depois disso:
 - **A linha no topo do chat mostra o andamento**: `Reading your notes: 20 of 61` e depois `Ready`. Você pode perguntar
   enquanto ele lê, mas pode faltar algo nas respostas até terminar. Se a leitura travar, a linha diz por quê.
 - **Search in** (buscar em) limita uma pergunta a uma pasta. Para mudar o que é lembrado, abra Settings → AmpUp Memory.
-
-### 4. Escolha um modelo
-
-Settings → AmpUp Memory → Model:
-
-| Provedor | O que você precisa |
-|---|---|
-| Claude API key | Uma chave de API da Anthropic |
-| OpenAI-compatible | Uma chave e uma URL base da OpenAI, OpenRouter, Gemini ou qualquer API compatível |
-| My signed-in Claude (no key) | A ferramenta de linha de comando `claude`, com login feito |
-
-Um modelo lê suas notas e as transforma em fatos; outro escreve as respostas. Com o Claude, o plugin começa com o Claude
-Haiku lendo e o Claude Opus respondendo, que é a combinação que usamos nos testes. Com um provedor compatível com a
-OpenAI, um único modelo faz as duas coisas, a menos que você defina um modelo de extração. Ler um cofre grande com um
-modelo grande custa muitas vezes mais.
 
 ## Quão bem ele lembra
 
@@ -153,10 +177,12 @@ conversas para cada uma. Em um cofre de verdade, as notas são lidas uma vez e d
 maioria das perguntas paga apenas pela resposta. Com o histórico completo no prompt, paga-se o histórico inteiro a cada
 pergunta, e esse custo cresce junto com o cofre.
 
-Registramos os tokens de 44 perguntas: ler um histórico custa cerca de $0.43, uma única vez, e cada resposta cerca de
+Registramos os tokens de 121 perguntas: ler um histórico custa cerca de $0.43, uma única vez, e cada resposta cerca de
 $0.17. Uma pergunta do LongMemEval, que precisa das duas coisas, custa cerca de $0.60 no total.
 
 Os scripts que usamos estão em [`evals/`](../evals); os conjuntos de dados são baixados à parte.
+
+<a id="before-you-install"></a>
 
 ## Antes de instalar: o que este plugin faz fora do Obsidian
 
@@ -216,7 +242,7 @@ plugin já definem isso.
 `node scripts/test.js` verifica as partes que mexem com arquivos, processos e portas; não precisa de servidor nem de
 modelo.
 
-Releases: aumente `version` em `manifest.json` e `versions.json` e depois envie uma tag com a mesma versão (`0.1.1`).
+Releases: aumente `version` em `manifest.json` e `versions.json` e depois envie uma tag com a mesma versão (`0.2.1`).
 O workflow de release anexa `main.js`, `manifest.json` e `styles.css`.
 
 ## Licença

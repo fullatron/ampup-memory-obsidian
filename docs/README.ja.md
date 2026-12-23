@@ -6,7 +6,16 @@
 
 セカンドブレインに何でも質問できます。答えには、そのもとになったノートへのリンクが付きます。
 
-Obsidian をセカンドブレインとして使う人は少なくありません。考えたこと、学んだこと、やったこと、保存したものをまとめておく場所です。AmpUp Memory は、優秀なアシスタントにこうしてほしいと思うやり方でその中身を読み、覚えておきます。保管庫に何を残していても、それについて質問できます。
+AmpUp Memory は、あなたが選んだノートを読み、その内容を日付付きの事実として覚えます。そのため、いつ何があったか、ある事実のうちどれが今の内容なのかがわかります。架空のデモ用保管庫での例です。あるデイリーノートには、8 月 4 日に家賃 1,450 EUR で賃貸契約を結んだとあります。別のノートには、10 月 1 日に大家から「1 月から 1,520 EUR にする」というメールが届いたとあります。3 つ目のノートには、10 月 10 日に、2028 年 8 月まで 1,450 EUR のままにすることで合意したとあります。「来年の家賃はいくら？」と質問すると、プラグインは 1,450 EUR と答え、3 つのノートへのリンクを付け、値上げは適用されないと説明します。
+
+![Obsidian の Memory chat：家賃についての質問に、3 つのデイリーノートをもとに回答し、それぞれへのリンクを付けている](images/chat.png)
+
+このプラグインは、オープンソースのメモリサーバー **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)** をあなたのマシン上で動かします。
+AmpUp Memory はノートを日付付きの事実に変えます。質問すると、プラグインがそれらの事実を検索し、モデルが回答を書きます。回答には使ったノートがそれぞれ示されます。
+
+> ⭐ 役に立ったら、[GitHub で AmpUp Memory にスターを](https://github.com/A79-ai/ampup-memory)お願いします。記憶を担っているのはこのエンジンです。
+
+保管庫に残しているものなら、何についてでも質問できます。
 
 - **いつ何があったか**：デイリーノート、日記、ログ。
 - **何が決まり、何がまだ決まっていないか**：仕事、プロジェクト、会議、一緒に働く人たち。
@@ -16,11 +25,6 @@ Obsidian をセカンドブレインとして使う人は少なくありませ�
 - **暮らしの細かなこと**：健康、お金、住まい、旅行、家族や友人。
 
 これらをまたいだ質問もできます。「このプロジェクトを始めてから何を学んだ？」「今月は何を計画して、実際にはどうなった？」、あるいはシンプルに「この件について、ノートには何と書いてある？」
-
-このプラグインは、オープンソースのメモリサーバー **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)** をあなたのマシン上で動かします。
-AmpUp Memory はノートを日付付きの事実に変えます。質問すると、プラグインがそれらの事実を検索し、モデルが回答を書きます。回答には使ったノートがそれぞれ示されます。
-
-> ⭐ 役に立ったら、[GitHub で AmpUp Memory にスターを](https://github.com/A79-ai/ampup-memory)お願いします。記憶を担っているのはこのエンジンです。
 
 ## できること
 
@@ -40,6 +44,13 @@ AmpUp Memory はノートを日付付きの事実に変えます。質問する�
 
 フロントマターに `source`、`url`、`creator`、`author` があるノートは、他の人のコンテンツを保存したものとして扱われます。そこから得られる事実は、あなた自身ではなく、そのノートが扱う場所や話題についてのものになります。
 
+## 必要なもの
+
+- **macOS または Linux の Obsidian。** Windows とモバイルでは動きません。
+- **モデル。** サインイン済みの Claude Code（`claude` コマンドラインツール）、または Claude か OpenAI 互換プロバイダーの API キー。
+
+記憶する対象として選んだノートの本文は、そのモデルプロバイダーに送信されます。プラグインが Obsidian の外で行うことは、[インストールの前に](#before-you-install)にすべて書いてあります。
+
 ## インストール
 
 ### 1. AmpUp Memory サーバーをインストールする（初回のみ）
@@ -47,19 +58,33 @@ AmpUp Memory はノートを日付付きの事実に変えます。質問する�
 macOS または Linux：
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/v0.2.43/install.sh | AMPUP_MEMORY_VERSION=v0.2.43 AMPUP_MEMORY_INSTALL_DIR="$HOME/.ampup-memory-obsidian" sh
 ```
 
-`ampup-memory` が `~/.local/bin` にインストールされます。プラグインはここを探します。見つからない場合は、プラグインがこの手順を開いてくれます。ほかのインストール方法は
-[AmpUp Memory README](https://github.com/A79-ai/ampup-memory#other-ways-to-install) にあります。
+このプラグインでテスト済みの AmpUp Memory v0.2.43 が、このプラグイン専用のフォルダー `~/.ampup-memory-obsidian` にインストールされます。すでにお使いの AmpUp Memory は変更されません。v0.2.49 以降の新しいバージョンは、まだこのプラグインでは動作しません。インストーラーが表示する PATH や次の手順の案内は無視してかまいません。サーバーが見つからない場合は、プラグインがこの手順を開いてくれます。
 
 ### 2. プラグインをインストールする
 
-- **[BRAT](https://github.com/TfTHacker/obsidian42-brat) で**：このリポジトリの URL をベータプラグインとして追加します（公開済みの[リリース](../../../releases)が必要です）。
-- **手動で**：このリポジトリの `main.js`、`manifest.json`、`styles.css` を
-  `<your vault>/.obsidian/plugins/ampup-memory/` にコピーし、プラグインを有効にします。
+このプラグインは、まだ Obsidian のコミュニティプラグイン一覧には登録されていません。次のどちらかの方法でインストールしてください。
 
-### 3. 記憶する内容を選ぶ
+- **[BRAT](https://github.com/TfTHacker/obsidian42-brat) で**：ベータプラグインを追加し、`https://github.com/A79-ai/ampup-memory-obsidian` を貼り付けます。
+- **手動で**：[最新のリリース](https://github.com/A79-ai/ampup-memory-obsidian/releases/latest)から `main.js`、`manifest.json`、`styles.css` をダウンロードし、`<your vault>/.obsidian/plugins/ampup-memory/` に置きます。
+
+そのあと、Settings → Community plugins（設定 → コミュニティプラグイン）で AmpUp Memory が有効になっていることを確認します。
+
+### 3. モデルを選ぶ
+
+初期設定は **My signed-in Claude (no key)** で、Claude Code を使います。`claude` コマンドラインツールがインストールされ、サインイン済みであれば、何も変える必要はありません。代わりに API キーを使う場合は、設定 → AmpUp Memory → Model を開いてプロバイダーを選びます。
+
+| プロバイダー | 必要なもの |
+|---|---|
+| My signed-in Claude (no key)（サインイン済みの Claude、キー不要） | サインイン済みの `claude` コマンドラインツール |
+| Claude API key（Claude API キー） | Anthropic の API キー |
+| OpenAI-compatible API key（OpenAI 互換） | OpenAI、OpenRouter、Gemini、または互換 API のキーとベース URL |
+
+1 つのモデルがノートを読んで事実に変え、別のモデルが回答を書きます。Claude を使う場合、初期設定では Claude Haiku が読み、Claude Opus が回答します。私たちがテストしているのもこの構成です。OpenAI 互換のプロバイダーでは、抽出用モデルを設定しない限り、1 つのモデルが両方を担当します。大きな保管庫を大きなモデルで読み込むと、費用は何倍にもなります。
+
+### 4. 記憶する内容を選ぶ
 
 脳のアイコンをクリックします。初回は、必要なものがすべてインストールされているかを確認し、どのフォルダを記憶するかを尋ねます。**Start** を押すまで、ノートが読み込まれたりモデルに送信されたりすることはありません。
 
@@ -68,18 +93,6 @@ curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh
 - **同期は自動です。** Obsidian を開いたときにノートを確認し、編集は入力を止めてから約 15 秒後に反映されます。設定の **Sync now**（今すぐ同期）を押すと、すべてをまとめて確認します。
 - **チャット上部の行に進み具合が表示されます**：`Reading your notes: 20 of 61`、続いて `Ready`。読み込み中でも質問できますが、終わるまでは回答に抜けがあるかもしれません。読み込みが止まった場合は、その理由が表示されます。
 - **Search in**（検索範囲）で、質問の対象を 1 つのフォルダに絞れます。記憶する内容を変えるには、Settings → AmpUp Memory を開きます。
-
-### 4. モデルを選ぶ
-
-設定 → AmpUp Memory → Model：
-
-| プロバイダー | 必要なもの |
-|---|---|
-| Claude API key（Claude API キー） | Anthropic の API キー |
-| OpenAI-compatible（OpenAI 互換） | OpenAI、OpenRouter、Gemini、または互換 API のキーとベース URL |
-| My signed-in Claude (no key)（サインイン済みの Claude、キー不要） | サインイン済みの `claude` コマンドラインツール |
-
-1 つのモデルがノートを読んで事実に変え、別のモデルが回答を書きます。Claude を使う場合、初期設定では Claude Haiku が読み、Claude Opus が回答します。私たちがテストしているのもこの構成です。OpenAI 互換のプロバイダーでは、抽出用モデルを設定しない限り、1 つのモデルが両方を担当します。大きな保管庫を大きなモデルで読み込むと、費用は何倍にもなります。
 
 ## どれくらい覚えているか
 
@@ -116,9 +129,11 @@ curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh
 
 コストは、定価で計算した 1 問あたりの API コストの推定値です。履歴全体を読み込む分は含みますが、採点の分は含みません。LongMemEval では質問ごとに専用の履歴があるため、プラグインは 1 問ごとに約 50 の会話を読み込みます。実際の保管庫では、ノートは一度読めば、あとは新しいノートや変更されたノートだけを読むので、ほとんどの質問では回答の分しかかかりません。全履歴をプロンプトに入れる方式では、毎回の質問で履歴全体の費用がかかり、そのコストは保管庫が大きくなるほど増えていきます。
 
-44 問分のトークンを記録しました。履歴の読み込みは一度だけで約 $0.43、回答は 1 回あたり約 $0.17 です。LongMemEval の質問では両方が必要なため、1 問あたり合計で約 $0.60 になります。
+121 問分のトークンを記録しました。履歴の読み込みは一度だけで約 $0.43、回答は 1 回あたり約 $0.17 です。LongMemEval の質問では両方が必要なため、1 問あたり合計で約 $0.60 になります。
 
 使ったスクリプトは [`evals/`](../evals) にあります。データセットは別途ダウンロードしてください。
+
+<a id="before-you-install"></a>
 
 ## インストールの前に：このプラグインが Obsidian の外で行うこと
 
@@ -157,7 +172,7 @@ node scripts/harness/run.js path/to/vault "What did I decide about the kitchen r
 
 `node scripts/test.js` は、ファイル、プロセス、ポートを扱う部分をチェックします。サーバーもモデルも必要ありません。
 
-リリース：`manifest.json` と `versions.json` の `version` を上げ、同じバージョンのタグ（`0.1.1`）をプッシュします。リリースワークフローが `main.js`、`manifest.json`、`styles.css` を添付します。
+リリース：`manifest.json` と `versions.json` の `version` を上げ、同じバージョンのタグ（`0.2.1`）をプッシュします。リリースワークフローが `main.js`、`manifest.json`、`styles.css` を添付します。
 
 ## ライセンス
 

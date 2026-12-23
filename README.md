@@ -6,8 +6,22 @@
 
 Ask your second brain anything, and get answers that link back to the notes they came from.
 
-People use Obsidian as a second brain: one place for what they think, learn, do and save. AmpUp Memory reads that
-place the way you'd want a good assistant to, and remembers it. Whatever you keep in your vault, you can ask about it:
+AmpUp Memory reads the notes you choose and remembers what they say as dated facts, so it can tell what happened when
+and which version of a fact is current. Here is an example from a made-up demo vault. One daily note says the lease was
+signed on 4 Aug at 1,450 EUR. Another says the landlord emailed on 1 Oct to say it would be 1,520 EUR from January. A
+third says that on 10 Oct it was agreed to stay at 1,450 EUR until Aug 2028. Asked "What will my rent be next year?",
+the plugin answers 1,450 EUR, links the three notes and says the increase won't apply.
+
+![Memory chat in Obsidian: a question about rent, answered from three daily notes with links to each](docs/images/chat.png)
+
+This plugin runs **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)**, an open-source memory server, on your own
+machine. AmpUp Memory turns your notes into dated facts. When you ask a question, the plugin searches those facts and
+has a model write the answer, citing each note it used.
+
+> ⭐ If this is useful, [star AmpUp Memory on GitHub](https://github.com/A79-ai/ampup-memory). That's the engine doing
+> the remembering.
+
+You can ask about whatever you keep in your vault:
 
 - **What happened and when**: daily notes, journals, logs.
 - **What was decided and what's still open**: work, projects, meetings, the people you work with.
@@ -18,13 +32,6 @@ place the way you'd want a good assistant to, and remembers it. Whatever you kee
 
 It also works across all of these: "What have I learned since I started this project?", "What did I plan for this
 month, and what actually happened?", or simply "What do my notes say about this?"
-
-This plugin runs **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)**, an open-source memory server, on your own
-machine. AmpUp Memory turns your notes into dated facts. When you ask a question, the plugin searches those facts and
-has a model write the answer, citing each note it used.
-
-> ⭐ If this is useful, [star AmpUp Memory on GitHub](https://github.com/A79-ai/ampup-memory). That's the engine doing
-> the remembering.
 
 ## What you can do
 
@@ -52,6 +59,15 @@ has a model write the answer, citing each note it used.
 Notes with a `source`, `url`, `creator` or `author` in their frontmatter are treated as saved from someone else: their
 facts are about the places and topics they cover, not about you.
 
+## What you need
+
+- **Obsidian on macOS or Linux.** The plugin does not run on Windows or on mobile.
+- **A model.** Either Claude Code (the `claude` command-line tool), signed in, or an API key for Claude or an
+  OpenAI-compatible provider.
+
+The text of the notes you choose to remember is sent to that model provider. [Before you install](#before-you-install)
+lists everything the plugin does outside Obsidian.
+
 ## Install
 
 ### 1. Install the AmpUp Memory server (once)
@@ -59,21 +75,43 @@ facts are about the places and topics they cover, not about you.
 macOS or Linux:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/v0.2.43/install.sh | AMPUP_MEMORY_VERSION=v0.2.43 AMPUP_MEMORY_INSTALL_DIR="$HOME/.ampup-memory-obsidian" sh
 ```
 
-It installs `ampup-memory` to `~/.local/bin`, where the plugin looks for it. If the plugin can't find it, it opens
-these steps for you. Other ways to install are in the
-[AmpUp Memory README](https://github.com/A79-ai/ampup-memory#other-ways-to-install).
+It installs AmpUp Memory v0.2.43, the version this plugin is tested with, to `~/.ampup-memory-obsidian`, a folder only
+this plugin uses. An AmpUp Memory you already have is left alone. Newer versions, from v0.2.49 on, don't work with the
+plugin yet. You can ignore what the installer says about your PATH and next steps. If the plugin can't find the server,
+it opens these steps for you.
 
 ### 2. Install the plugin
 
-- **With [BRAT](https://github.com/TfTHacker/obsidian42-brat)**: add this repository's URL as a beta plugin (needs a
-  published [release](../../releases)).
-- **By hand**: copy `main.js`, `manifest.json` and `styles.css` from this repository into
-  `<your vault>/.obsidian/plugins/ampup-memory/`, then turn the plugin on.
+The plugin is not in Obsidian's community plugin directory yet, so install it in one of these two ways:
 
-### 3. Choose what to remember
+- **With [BRAT](https://github.com/TfTHacker/obsidian42-brat)**: add a beta plugin and paste
+  `https://github.com/A79-ai/ampup-memory-obsidian`.
+- **By hand**: download `main.js`, `manifest.json` and `styles.css` from the
+  [latest release](https://github.com/A79-ai/ampup-memory-obsidian/releases/latest) and put them in
+  `<your vault>/.obsidian/plugins/ampup-memory/`.
+
+Then check that AmpUp Memory is turned on under Settings → Community plugins.
+
+### 3. Choose a model
+
+The plugin starts with **My signed-in Claude (no key)**, which uses Claude Code. If the `claude` command-line tool is
+installed and signed in, there is nothing to change. To use an API key instead, open Settings → AmpUp Memory → Model and
+pick a provider:
+
+| Provider | What you need |
+|---|---|
+| My signed-in Claude (no key) | The `claude` command-line tool, signed in |
+| Claude API key | An Anthropic API key |
+| OpenAI-compatible API key | A key and base URL for OpenAI, OpenRouter, Gemini or any compatible API |
+
+One model reads your notes and turns them into facts; another writes the answers. With Claude, the plugin starts with
+Claude Haiku reading and Claude Opus answering, which is what we test with. With an OpenAI-compatible provider, one
+model does both unless you set an extraction model. Reading a large vault with a large model costs many times more.
+
+### 4. Choose what to remember
 
 Click the brain icon. The first time, it checks that everything it needs is installed and asks which folders to
 remember. Nothing is read or sent to a model until you press **Start**.
@@ -85,20 +123,6 @@ After that:
 - **The line at the top of the chat says where it is**: `Reading your notes: 20 of 61`, then `Ready`. You can ask while
   it reads, but answers may miss things until it is done. If reading is stuck, it says why.
 - **Search in** limits one question to a folder. To change what is remembered, open Settings → AmpUp Memory.
-
-### 4. Choose a model
-
-Settings → AmpUp Memory → Model:
-
-| Provider | What you need |
-|---|---|
-| Claude API key | An Anthropic API key |
-| OpenAI-compatible | A key and base URL for OpenAI, OpenRouter, Gemini or any compatible API |
-| My signed-in Claude (no key) | The `claude` command-line tool, signed in |
-
-One model reads your notes and turns them into facts; another writes the answers. With Claude, the plugin starts with
-Claude Haiku reading and Claude Opus answering, which is what we test with. With an OpenAI-compatible provider, one
-model does both unless you set an extraction model. Reading a large vault with a large model costs many times more.
 
 ## How well it remembers
 
@@ -147,10 +171,12 @@ grading. In LongMemEval every question comes with its own history, so the plugin
 one. In a real vault the notes are read once, then only new or changed notes, so most questions only pay for the
 answer. Full history in the prompt pays for the whole history on every question, and that cost grows with the vault.
 
-We logged the tokens of 44 questions: reading a history costs about $0.43, once, and each answer about $0.17. A
+We logged the tokens of 121 questions: reading a history costs about $0.43, once, and each answer about $0.17. A
 LongMemEval question, which needs both, comes to about $0.60.
 
 The scripts we used are in [`evals/`](evals); the datasets are downloaded separately.
+
+<a id="before-you-install"></a>
 
 ## Before you install: what this plugin does outside Obsidian
 
@@ -206,7 +232,7 @@ If you run it in a loop with "My signed-in Claude" and also use the AmpUp Memory
 
 `node scripts/test.js` checks the parts that touch files, processes and ports; it needs no server or model.
 
-Releases: bump `version` in `manifest.json` and `versions.json`, then push a tag with the same version (`0.1.1`).
+Releases: bump `version` in `manifest.json` and `versions.json`, then push a tag with the same version (`0.2.1`).
 The release workflow attaches `main.js`, `manifest.json` and `styles.css`.
 
 ## License

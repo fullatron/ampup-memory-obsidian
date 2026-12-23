@@ -6,8 +6,21 @@
 
 세컨드 브레인에 무엇이든 물어보세요. 답에는 그 근거가 된 노트로 가는 링크가 붙습니다.
 
-많은 사람이 Obsidian을 세컨드 브레인으로 씁니다. 생각한 것, 배운 것, 한 일, 저장한 것을 한곳에 모아 두는 거죠. AmpUp Memory는 유능한
-비서에게 기대하는 방식으로 그 내용을 읽고 기억합니다. 볼트에 무엇을 담아 두든 그에 대해 물어볼 수 있습니다.
+AmpUp Memory는 내가 고른 노트를 읽고 그 내용을 날짜가 붙은 사실로 기억합니다. 그래서 언제 무슨 일이 있었는지, 어떤 사실의 지금 내용이 무엇인지 압니다. 가상으로 만든 데모 볼트의 예입니다. 한 데일리
+노트에는 8월 4일에 임대료 1,450 EUR로 임대 계약을 했다고 적혀 있습니다. 다른 노트에는 10월 1일에 집주인이 1월부터 1,520 EUR로 올린다는 이메일을 보냈다고 적혀 있습니다. 세 번째 노트에는
+10월 10일에 2028년 8월까지 1,450 EUR를 유지하기로 합의했다고 적혀 있습니다. "내년 임대료는 얼마지?"라고 물으면 플러그인은 1,450 EUR라고 답하고, 세 노트의 링크를 붙이고, 인상은 적용되지
+않는다고 알려 줍니다.
+
+![Obsidian의 Memory chat: 임대료에 대한 질문에 데일리 노트 세 개를 근거로 답하고 각 노트의 링크를 붙인 화면](images/chat.png)
+
+이 플러그인은 오픈 소스 메모리 서버인 **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)**를 내 컴퓨터에서
+실행합니다. AmpUp Memory는 노트를 날짜가 붙은 사실로 바꿉니다. 질문을 하면 플러그인이 이 사실들을 검색하고, 모델이 답을
+작성하면서 사용한 노트를 하나하나 출처로 표시합니다.
+
+> ⭐ 유용하다면 [GitHub에서 AmpUp Memory에 별을 눌러 주세요](https://github.com/A79-ai/ampup-memory). 실제로 기억을
+> 담당하는 엔진이 바로 AmpUp Memory입니다.
+
+볼트에 담아 둔 것이라면 무엇이든 물어볼 수 있습니다.
 
 - **언제 무슨 일이 있었는지**: 데일리 노트, 일기, 기록.
 - **무엇이 결정됐고 무엇이 아직 남았는지**: 업무, 프로젝트, 회의, 함께 일하는 사람들.
@@ -18,13 +31,6 @@
 
 이 모든 것을 아우르는 질문도 할 수 있습니다. "이 프로젝트를 시작한 뒤로 뭘 배웠지?", "이번 달에 뭘 계획했고, 실제로는
 어떻게 됐지?", 아니면 그냥 "이 일에 대해 내 노트에는 뭐라고 적혀 있지?"
-
-이 플러그인은 오픈 소스 메모리 서버인 **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)**를 내 컴퓨터에서
-실행합니다. AmpUp Memory는 노트를 날짜가 붙은 사실로 바꿉니다. 질문을 하면 플러그인이 이 사실들을 검색하고, 모델이 답을
-작성하면서 사용한 노트를 하나하나 출처로 표시합니다.
-
-> ⭐ 유용하다면 [GitHub에서 AmpUp Memory에 별을 눌러 주세요](https://github.com/A79-ai/ampup-memory). 실제로 기억을
-> 담당하는 엔진이 바로 AmpUp Memory입니다.
 
 ## 할 수 있는 일
 
@@ -52,6 +58,13 @@
 프런트매터에 `source`, `url`, `creator`, `author`가 있는 노트는 다른 사람에게서 저장한 것으로 취급합니다. 이런
 노트의 사실은 나에 대한 것이 아니라, 그 노트가 다루는 장소와 주제에 대한 것입니다.
 
+## 필요한 것
+
+- **macOS 또는 Linux의 Obsidian.** Windows와 모바일에서는 동작하지 않습니다.
+- **모델.** 로그인된 Claude Code(`claude` 명령줄 도구), 또는 Claude나 OpenAI 호환 제공자의 API 키.
+
+기억하도록 고른 노트의 텍스트는 그 모델 제공자에게 전송됩니다. 플러그인이 Obsidian 밖에서 하는 일은 [설치 전에](#before-you-install)에 모두 적혀 있습니다.
+
 ## 설치
 
 ### 1. AmpUp Memory 서버 설치(한 번만)
@@ -59,21 +72,41 @@
 macOS 또는 Linux:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/v0.2.43/install.sh | AMPUP_MEMORY_VERSION=v0.2.43 AMPUP_MEMORY_INSTALL_DIR="$HOME/.ampup-memory-obsidian" sh
 ```
 
-`ampup-memory`가 `~/.local/bin`에 설치되며, 플러그인은 이 위치에서 찾습니다. 플러그인이 찾지 못하면 이 안내를
-대신 열어 줍니다. 다른 설치 방법은
-[AmpUp Memory README](https://github.com/A79-ai/ampup-memory#other-ways-to-install)에 있습니다.
+이 플러그인에서 테스트한 버전인 AmpUp Memory v0.2.43이 이 플러그인만 사용하는 폴더 `~/.ampup-memory-obsidian`에
+설치됩니다. 이미 설치된 AmpUp Memory는 바뀌지 않습니다. v0.2.49 이후의 새 버전은 아직 이 플러그인에서 작동하지
+않습니다. 설치 프로그램이 PATH와 다음 단계에 관해 안내하는 내용은 무시해도 됩니다. 플러그인이 서버를 찾지 못하면
+이 안내를 대신 열어 줍니다.
 
 ### 2. 플러그인 설치
 
-- **[BRAT](https://github.com/TfTHacker/obsidian42-brat)으로**: 이 저장소의 URL을 베타 플러그인으로 추가합니다(공개된
-  [릴리스](../../../releases)가 있어야 합니다).
-- **직접 설치**: 이 저장소의 `main.js`, `manifest.json`, `styles.css`를
-  `<your vault>/.obsidian/plugins/ampup-memory/`에 복사한 뒤 플러그인을 켭니다.
+이 플러그인은 아직 Obsidian의 커뮤니티 플러그인 목록에 올라와 있지 않습니다. 다음 두 가지 방법 중 하나로 설치하세요.
 
-### 3. 기억할 내용 선택
+- **[BRAT](https://github.com/TfTHacker/obsidian42-brat)으로**: 베타 플러그인을 추가하고
+  `https://github.com/A79-ai/ampup-memory-obsidian`를 붙여 넣습니다.
+- **직접 설치**: [최신 릴리스](https://github.com/A79-ai/ampup-memory-obsidian/releases/latest)에서 `main.js`, `manifest.json`,
+  `styles.css`를 내려받아 `<your vault>/.obsidian/plugins/ampup-memory/`에 넣습니다.
+
+그런 다음 Settings → Community plugins(설정 → 커뮤니티 플러그인)에서 AmpUp Memory가 켜져 있는지 확인하세요.
+
+### 3. 모델 선택
+
+플러그인은 기본적으로 **My signed-in Claude (no key)**, 즉 Claude Code를 사용합니다. `claude` 명령줄 도구가 설치되어 있고 로그인되어 있다면 바꿀 것이 없습니다. 대신
+API 키를 쓰려면 Settings → AmpUp Memory → Model을 열고 제공자를 고르세요.
+
+| 제공자 | 필요한 것 |
+|---|---|
+| My signed-in Claude (no key)(로그인한 내 Claude, 키 불필요) | 로그인된 `claude` 명령줄 도구 |
+| Claude API key | Anthropic API 키 |
+| OpenAI-compatible API key(OpenAI 호환) | OpenAI, OpenRouter, Gemini 또는 호환 API의 키와 base URL |
+
+한 모델이 노트를 읽어 사실로 바꾸고, 다른 모델이 답을 씁니다. Claude를 쓰면 기본적으로 Claude Haiku가 읽고 Claude
+Opus가 답하며, 저희도 이 구성으로 테스트합니다. OpenAI 호환 제공자를 쓰면 추출 모델을 따로 지정하지 않는 한 한 모델이
+두 가지를 모두 맡습니다. 큰 볼트를 큰 모델로 읽으면 비용이 여러 배 더 듭니다.
+
+### 4. 기억할 내용 선택
 
 뇌 아이콘을 클릭하세요. 처음에는 필요한 것이 모두 설치되어 있는지 확인하고 어떤 폴더를 기억할지 묻습니다. **Start**를
 누르기 전에는 아무것도 읽지 않고 모델로 보내지도 않습니다.
@@ -85,20 +118,6 @@ curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh
 - **채팅 맨 위 줄에 진행 상황이 표시됩니다**: `Reading your notes: 20 of 61`, 이어서 `Ready`. 읽는 동안에도 질문할 수
   있지만, 끝날 때까지는 답에 빠진 내용이 있을 수 있습니다. 읽기가 멈추면 그 이유를 알려 줍니다.
 - **Search in**(검색 범위)은 질문 하나를 한 폴더로 제한합니다. 기억할 내용을 바꾸려면 Settings → AmpUp Memory를 여세요.
-
-### 4. 모델 선택
-
-Settings → AmpUp Memory → Model:
-
-| 제공자 | 필요한 것 |
-|---|---|
-| Claude API key | Anthropic API 키 |
-| OpenAI-compatible(OpenAI 호환) | OpenAI, OpenRouter, Gemini 또는 호환 API의 키와 base URL |
-| My signed-in Claude (no key)(로그인한 내 Claude, 키 불필요) | 로그인된 `claude` 명령줄 도구 |
-
-한 모델이 노트를 읽어 사실로 바꾸고, 다른 모델이 답을 씁니다. Claude를 쓰면 기본적으로 Claude Haiku가 읽고 Claude
-Opus가 답하며, 저희도 이 구성으로 테스트합니다. OpenAI 호환 제공자를 쓰면 추출 모델을 따로 지정하지 않는 한 한 모델이
-두 가지를 모두 맡습니다. 큰 볼트를 큰 모델로 읽으면 비용이 여러 배 더 듭니다.
 
 ## 얼마나 잘 기억하나
 
@@ -147,10 +166,12 @@ LongMemEval에서는 질문마다 별도의 기록이 딸려 있어서, 플러�
 노트를 한 번 읽고 그 뒤로는 새 노트나 바뀐 노트만 읽기 때문에, 대부분의 질문은 답을 만드는 비용만 듭니다. 전체 기록을
 프롬프트에 넣는 방식은 질문할 때마다 전체 기록 비용을 내야 하고, 그 비용은 볼트가 커질수록 늘어납니다.
 
-44개 질문의 토큰을 기록했습니다. 기록 하나를 읽는 데 한 번만 약 $0.43, 답변마다 약 $0.17가 듭니다. 둘 다 필요한
+121개 질문의 토큰을 기록했습니다. 기록 하나를 읽는 데 한 번만 약 $0.43, 답변마다 약 $0.17가 듭니다. 둘 다 필요한
 LongMemEval 질문 하나에는 모두 약 $0.60가 듭니다.
 
 사용한 스크립트는 [`evals/`](../evals)에 있으며, 데이터셋은 따로 내려받아야 합니다.
+
+<a id="before-you-install"></a>
 
 ## 설치 전에: 이 플러그인이 Obsidian 밖에서 하는 일
 
@@ -205,7 +226,7 @@ node scripts/harness/run.js path/to/vault "What did I decide about the kitchen r
 
 `node scripts/test.js`는 파일, 프로세스, 포트를 다루는 부분을 검사합니다. 서버나 모델은 필요 없습니다.
 
-릴리스: `manifest.json`과 `versions.json`의 `version`을 올린 뒤, 같은 버전(`0.1.1`)으로 태그를 푸시합니다. 릴리스
+릴리스: `manifest.json`과 `versions.json`의 `version`을 올린 뒤, 같은 버전(`0.2.1`)으로 태그를 푸시합니다. 릴리스
 워크플로가 `main.js`, `manifest.json`, `styles.css`를 첨부합니다.
 
 ## 라이선스

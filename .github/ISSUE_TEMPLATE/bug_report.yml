@@ -1,0 +1,34 @@
+name: Bug report
+description: Something doesn't work the way the README says
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Please leave out private notes and API keys, and check any log lines you paste, since `server.log` can mention your notes.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: If an answer was wrong, a made-up note that shows the same problem helps most.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Plugin, Obsidian and operating system. For the server, run `~/.ampup-memory-obsidian/ampup-memory --version`.
+    validations:
+      required: true
+  - type: dropdown
+    id: model
+    attributes:
+      label: Model provider
+      options: [My signed-in Claude (no key), Claude API key, OpenAI-compatible API key]
+    validations:
+      required: true

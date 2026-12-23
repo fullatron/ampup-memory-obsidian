@@ -6,7 +6,15 @@
 
 向你的第二大脑提任何问题，得到的回答都会链接回它所依据的笔记。
 
-很多人把 Obsidian 当作第二大脑：想法、所学、所做和收藏的东西都放在这一个地方。AmpUp Memory 会像一位得力的助手那样读懂这些内容，并把它们记住。无论你的库里存了什么，都可以拿来提问：
+AmpUp Memory 会读取你选定的笔记，把其中的内容记成带日期的事实，所以它知道什么事发生在什么时候，也知道一件事现在以哪个说法为准。下面是一个虚构的演示库里的例子：一条每日笔记写着，租约在 8 月 4 日签订，租金 1,450 EUR。另一条写着，房东在 10 月 1 日发来邮件，说从 1 月起租金改为 1,520 EUR。第三条写着，双方在 10 月 10 日商定，租金维持 1,450 EUR 到 2028 年 8 月。问它“明年我的房租是多少？”，插件回答 1,450 EUR，附上这三条笔记的链接，并说明涨租不会生效。
+
+![Obsidian 中的 Memory chat：一个关于房租的问题，根据三条每日笔记作答，并附上每条笔记的链接](images/chat.png)
+
+这个插件会在你自己的电脑上运行 **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)**，一个开源的记忆服务器。AmpUp Memory 会把你的笔记整理成带日期的事实。你提问时，插件会检索这些事实，再由模型写出回答，并注明用到的每一条笔记。
+
+> ⭐ 如果觉得有用，请[在 GitHub 上给 AmpUp Memory 点个星](https://github.com/A79-ai/ampup-memory)。负责记忆的正是这个引擎。
+
+库里存的任何东西，都可以拿来提问：
 
 - **发生了什么，在什么时候**：每日笔记、日记、日志。
 - **定下了什么，还有什么悬而未决**：工作、项目、会议，以及和你共事的人。
@@ -16,10 +24,6 @@
 - **生活中的点点滴滴**：健康、财务、家居、旅行、家人和朋友。
 
 它还能把这些内容串起来回答：“自从开始这个项目，我学到了什么？”“这个月我计划做什么，实际又做成了什么？”或者干脆问：“我的笔记里关于这件事是怎么说的？”
-
-这个插件会在你自己的电脑上运行 **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)**，一个开源的记忆服务器。AmpUp Memory 会把你的笔记整理成带日期的事实。你提问时，插件会检索这些事实，再由模型写出回答，并注明用到的每一条笔记。
-
-> ⭐ 如果觉得有用，请[在 GitHub 上给 AmpUp Memory 点个星](https://github.com/A79-ai/ampup-memory)。负责记忆的正是这个引擎。
 
 ## 能做什么
 
@@ -39,6 +43,13 @@
 
 frontmatter 中带有 `source`、`url`、`creator` 或 `author` 的笔记会被视为从别人那里保存下来的内容：其中的事实关于它们涉及的地点和话题，而不是关于你。
 
+## 需要准备什么
+
+- **macOS 或 Linux 上的 Obsidian。** 插件不支持 Windows 和移动端。
+- **一个模型。** 已登录的 Claude Code（`claude` 命令行工具），或者 Claude 或兼容 OpenAI 的提供方的 API 密钥。
+
+你选择让它记住的笔记，其文本会发送给这个模型提供方。[安装之前](#before-you-install)一节列出了插件在 Obsidian 之外做的所有事情。
+
 ## 安装
 
 ### 1. 安装 AmpUp Memory 服务器（只需一次）
@@ -46,19 +57,33 @@ frontmatter 中带有 `source`、`url`、`creator` 或 `author` 的笔记会被�
 macOS 或 Linux：
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/v0.2.43/install.sh | AMPUP_MEMORY_VERSION=v0.2.43 AMPUP_MEMORY_INSTALL_DIR="$HOME/.ampup-memory-obsidian" sh
 ```
 
-它会把 `ampup-memory` 安装到 `~/.local/bin`，插件会在这里查找它。如果插件找不到，会为你打开这些步骤。其他安装方式见
-[AmpUp Memory README](https://github.com/A79-ai/ampup-memory#other-ways-to-install)。
+它会把 AmpUp Memory v0.2.43（本插件测试所用的版本）安装到 `~/.ampup-memory-obsidian`，这个文件夹只供本插件使用。你已有的 AmpUp Memory 不会受影响。v0.2.49 及之后的新版本暂时还不能与本插件配合使用。安装程序关于 PATH 和后续步骤的提示可以忽略。如果插件找不到服务器，会为你打开这些步骤。
 
 ### 2. 安装插件
 
-- **使用 [BRAT](https://github.com/TfTHacker/obsidian42-brat)**：把本仓库的 URL 添加为 beta 插件（需要已有公开的[发布版本](../../../releases)）。
-- **手动安装**：把本仓库中的 `main.js`、`manifest.json` 和 `styles.css` 复制到
-  `<your vault>/.obsidian/plugins/ampup-memory/`，然后启用插件。
+插件还没有收录到 Obsidian 的社区插件目录中，所以请用下面两种方式之一安装：
 
-### 3. 选择要记住的内容
+- **使用 [BRAT](https://github.com/TfTHacker/obsidian42-brat)**：添加一个 beta 插件，粘贴 `https://github.com/A79-ai/ampup-memory-obsidian`。
+- **手动安装**：从[最新发布版本](https://github.com/A79-ai/ampup-memory-obsidian/releases/latest)下载 `main.js`、`manifest.json` 和 `styles.css`，放到 `<your vault>/.obsidian/plugins/ampup-memory/` 中。
+
+然后在 Settings → Community plugins（设置 → 第三方插件）中确认 AmpUp Memory 已启用。
+
+### 3. 选择模型
+
+插件默认使用 **My signed-in Claude (no key)**，也就是 Claude Code。如果 `claude` 命令行工具已经安装并登录，就不需要改任何设置。想改用 API 密钥，请打开 设置 → AmpUp Memory → Model，选择一个提供方：
+
+| 提供方 | 需要准备 |
+|---|---|
+| My signed-in Claude (no key)（我已登录的 Claude，无需密钥） | 已登录的 `claude` 命令行工具 |
+| Claude API key（Claude API 密钥） | 一个 Anthropic API 密钥 |
+| OpenAI-compatible API key（兼容 OpenAI） | OpenAI、OpenRouter、Gemini 或任何兼容 API 的密钥和 base URL |
+
+一个模型读取你的笔记并整理成事实，另一个模型写回答。使用 Claude 时，插件默认由 Claude Haiku 读笔记、Claude Opus 回答，我们测试时用的也是这个组合。使用兼容 OpenAI 的提供方时，除非你单独设置了提取模型，否则两件事都由同一个模型完成。用大模型读取大型库，费用会高出许多倍。
+
+### 4. 选择要记住的内容
 
 点击大脑图标。首次打开时，插件会检查所需的程序是否都已安装，并询问要记住哪些文件夹。在你按下 **Start** 之前，不会读取任何笔记，也不会向模型发送任何内容。
 
@@ -67,18 +92,6 @@ curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh
 - **同步是自动的。** 打开 Obsidian 时会检查笔记；编辑内容会在你停止输入约 15 秒后同步。设置中的 **Sync now**（立即同步）会一次检查所有笔记。
 - **聊天顶部的一行会显示进度**：先是 `Reading your notes: 20 of 61`，然后是 `Ready`。读取期间也可以提问，但在完成之前，回答可能会有遗漏。如果读取卡住，这里会说明原因。
 - **Search in**（搜索范围）把一个问题限定在某个文件夹内。要更改记住的内容，请打开 Settings → AmpUp Memory。
-
-### 4. 选择模型
-
-设置 → AmpUp Memory → Model：
-
-| 提供方 | 需要准备 |
-|---|---|
-| Claude API key（Claude API 密钥） | 一个 Anthropic API 密钥 |
-| OpenAI-compatible（兼容 OpenAI） | OpenAI、OpenRouter、Gemini 或任何兼容 API 的密钥和 base URL |
-| My signed-in Claude (no key)（我已登录的 Claude，无需密钥） | 已登录的 `claude` 命令行工具 |
-
-一个模型读取你的笔记并整理成事实，另一个模型写回答。使用 Claude 时，插件默认由 Claude Haiku 读笔记、Claude Opus 回答，我们测试时用的也是这个组合。使用兼容 OpenAI 的提供方时，除非你单独设置了提取模型，否则两件事都由同一个模型完成。用大模型读取大型库，费用会高出许多倍。
 
 ## 记得有多好
 
@@ -115,9 +128,11 @@ curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/main/install.sh
 
 成本是按标价估算的每题 API 费用，包括读取整段历史的费用，但不包括评分的费用。在 LongMemEval 中，每道题都配有自己的历史，所以插件每道题都要读约 50 段对话。在真实的库里，笔记只读一次，之后只读新增或修改过的笔记，因此大多数问题只需要支付回答的费用。而把完整历史放进提示词，每个问题都要为整段历史付费，这笔成本还会随着库的增大而增加。
 
-我们记录了 44 道题的 token 用量：读取一份历史约 $0.43，只需一次；每次回答约 $0.17。LongMemEval 的每道题两者都需要，合计约 $0.60。
+我们记录了 121 道题的 token 用量：读取一份历史约 $0.43，只需一次；每次回答约 $0.17。LongMemEval 的每道题两者都需要，合计约 $0.60。
 
 我们使用的脚本在 [`evals/`](../evals) 中；数据集需要另外下载。
+
+<a id="before-you-install"></a>
 
 ## 安装之前：这个插件在 Obsidian 之外做了什么
 
@@ -156,7 +171,7 @@ node scripts/harness/run.js path/to/vault "What did I decide about the kitchen r
 
 `node scripts/test.js` 会检查涉及文件、进程和端口的部分；它不需要服务器或模型。
 
-发布：在 `manifest.json` 和 `versions.json` 中提升 `version`，然后推送一个相同版本号的 tag（`0.1.1`）。发布工作流会附上 `main.js`、`manifest.json` 和 `styles.css`。
+发布：在 `manifest.json` 和 `versions.json` 中提升 `version`，然后推送一个相同版本号的 tag（`0.2.1`）。发布工作流会附上 `main.js`、`manifest.json` 和 `styles.css`。
 
 ## 许可证
 
