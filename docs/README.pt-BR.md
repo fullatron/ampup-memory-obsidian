@@ -13,6 +13,8 @@ e-mail em 1º de outubro avisando que seriam 1.520 EUR a partir de janeiro. Uma 
 combinado manter 1.450 EUR até agosto de 2028. À pergunta "Quanto vai ser meu aluguel no ano que vem?", o plugin
 responde 1.450 EUR, traz links para as três notas e explica que o aumento não vai valer.
 
+**[Baixe no diretório de plugins do Obsidian](https://community.obsidian.md/plugins/ampup-memory)**
+
 ![Memory chat no Obsidian: uma pergunta sobre o aluguel, respondida a partir de três notas diárias, com links para cada uma](images/chat.png)
 
 Este plugin roda o **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)**, um servidor de memória de código aberto,
@@ -88,8 +90,9 @@ encontrar o servidor, ele abre estes passos para você.
 
 ### 2. Instale o plugin
 
-Se você encontrar o AmpUp Memory em Settings → Community plugins → Browse, instale por lá. Se ele ainda não aparecer, use
-uma destas duas formas:
+Abra o [AmpUp Memory no diretório de plugins do Obsidian](https://community.obsidian.md/plugins/ampup-memory) e clique em
+**Add to Obsidian**, ou procure por ele em Settings → Community plugins → Browse. Se não funcionar, use uma destas duas
+formas:
 
 - **Com o [BRAT](https://github.com/TfTHacker/obsidian42-brat)**: adicione um plugin beta e cole
   `https://github.com/fullatron/ampup-memory-obsidian`.

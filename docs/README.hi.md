@@ -13,6 +13,8 @@ AmpUp Memory आपके चुने हुए notes पढ़ता है �
 साल मेरा किराया कितना होगा?" पूछने पर plugin 1,450 EUR जवाब देता है, तीनों notes के links देता है और बताता है कि बढ़ोतरी
 लागू नहीं होगी।
 
+**[इसे Obsidian plugin directory से पाएँ](https://community.obsidian.md/plugins/ampup-memory)**
+
 ![Obsidian में Memory chat: किराए के बारे में एक सवाल, जिसका जवाब तीन daily notes से दिया गया है, हर note के link के साथ](images/chat.png)
 
 यह plugin **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)**, एक open-source memory server, को आपकी अपनी
@@ -88,8 +90,8 @@ versions अभी इस plugin के साथ काम नहीं कर�
 
 ### 2. Plugin install करें
 
-अगर AmpUp Memory आपको Settings → Community plugins → Browse में मिले, तो वहीं से install करें। अगर वह अभी वहाँ नहीं है, तो इन
-दो में से कोई एक तरीका अपनाएँ:
+[Obsidian plugin directory में AmpUp Memory](https://community.obsidian.md/plugins/ampup-memory) खोलें और **Add to Obsidian** पर
+click करें, या इसे Settings → Community plugins → Browse में खोजें। अगर इससे काम न बने, तो इन दो में से कोई एक तरीका अपनाएँ:
 
 - **[BRAT](https://github.com/TfTHacker/obsidian42-brat) से**: एक beta plugin जोड़ें और
   `https://github.com/fullatron/ampup-memory-obsidian` paste करें।

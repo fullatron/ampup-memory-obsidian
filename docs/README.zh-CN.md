@@ -8,6 +8,8 @@
 
 AmpUp Memory 会读取你选定的笔记，把其中的内容记成带日期的事实，所以它知道什么事发生在什么时候，也知道一件事现在以哪个说法为准。下面是一个虚构的演示库里的例子：一条每日笔记写着，租约在 8 月 4 日签订，租金 1,450 EUR。另一条写着，房东在 10 月 1 日发来邮件，说从 1 月起租金改为 1,520 EUR。第三条写着，双方在 10 月 10 日商定，租金维持 1,450 EUR 到 2028 年 8 月。问它“明年我的房租是多少？”，插件回答 1,450 EUR，附上这三条笔记的链接，并说明涨租不会生效。
 
+**[从 Obsidian 插件目录获取](https://community.obsidian.md/plugins/ampup-memory)**
+
 ![Obsidian 中的 Memory chat：一个关于房租的问题，根据三条每日笔记作答，并附上每条笔记的链接](images/chat.png)
 
 这个插件会在你自己的电脑上运行 **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)**，一个开源的记忆服务器。AmpUp Memory 会把你的笔记整理成带日期的事实。你提问时，插件会检索这些事实，再由模型写出回答，并注明用到的每一条笔记。
@@ -64,7 +66,7 @@ curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/v0.2.43/install
 
 ### 2. 安装插件
 
-如果在 Settings → Community plugins → Browse 中能找到 AmpUp Memory，请直接在那里安装。如果还没有列出，请用下面两种方式之一安装：
+打开 [Obsidian 插件目录中的 AmpUp Memory](https://community.obsidian.md/plugins/ampup-memory)，点击 **Add to Obsidian**，或在 Settings → Community plugins → Browse 中搜索。如果不行，请用下面两种方式之一安装：
 
 - **使用 [BRAT](https://github.com/TfTHacker/obsidian42-brat)**：添加一个 beta 插件，粘贴 `https://github.com/fullatron/ampup-memory-obsidian`。
 - **手动安装**：从[最新发布版本](https://github.com/fullatron/ampup-memory-obsidian/releases/latest)下载 `main.js`、`manifest.json` 和 `styles.css`，放到 `<your vault>/.obsidian/plugins/ampup-memory/` 中。

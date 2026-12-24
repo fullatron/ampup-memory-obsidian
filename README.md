@@ -12,6 +12,8 @@ signed on 4 Aug at 1,450 EUR. Another says the landlord emailed on 1 Oct to say 
 third says that on 10 Oct it was agreed to stay at 1,450 EUR until Aug 2028. Asked "What will my rent be next year?",
 the plugin answers 1,450 EUR, links the three notes and says the increase won't apply.
 
+**[Get it from the Obsidian plugin directory](https://community.obsidian.md/plugins/ampup-memory)**
+
 ![Memory chat in Obsidian: a question about rent, answered from three daily notes with links to each](docs/images/chat.png)
 
 This plugin runs **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)**, an open-source memory server, on your own
@@ -85,8 +87,9 @@ it opens these steps for you.
 
 ### 2. Install the plugin
 
-If you find AmpUp Memory under Settings → Community plugins → Browse, install it there. If it isn't listed yet, use one
-of these two ways:
+Open [AmpUp Memory in the Obsidian plugin directory](https://community.obsidian.md/plugins/ampup-memory) and click
+**Add to Obsidian**, or search for it under Settings → Community plugins → Browse. If that doesn't work, use one of
+these two ways:
 
 - **With [BRAT](https://github.com/TfTHacker/obsidian42-brat)**: add a beta plugin and paste
   `https://github.com/fullatron/ampup-memory-obsidian`.

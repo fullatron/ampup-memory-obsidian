@@ -11,6 +11,8 @@ AmpUp Memory는 내가 고른 노트를 읽고 그 내용을 날짜가 붙은 �
 10월 10일에 2028년 8월까지 1,450 EUR를 유지하기로 합의했다고 적혀 있습니다. "내년 임대료는 얼마지?"라고 물으면 플러그인은 1,450 EUR라고 답하고, 세 노트의 링크를 붙이고, 인상은 적용되지
 않는다고 알려 줍니다.
 
+**[Obsidian 플러그인 디렉터리에서 받기](https://community.obsidian.md/plugins/ampup-memory)**
+
 ![Obsidian의 Memory chat: 임대료에 대한 질문에 데일리 노트 세 개를 근거로 답하고 각 노트의 링크를 붙인 화면](images/chat.png)
 
 이 플러그인은 오픈 소스 메모리 서버인 **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)**를 내 컴퓨터에서
@@ -82,8 +84,8 @@ curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/v0.2.43/install
 
 ### 2. 플러그인 설치
 
-Settings → Community plugins → Browse에서 AmpUp Memory가 보이면 거기서 설치하세요. 아직 목록에 없다면 다음 두 가지
-방법 중 하나로 설치하세요.
+[Obsidian 플러그인 디렉터리의 AmpUp Memory](https://community.obsidian.md/plugins/ampup-memory)를 열고 **Add to Obsidian**을
+클릭하거나, Settings → Community plugins → Browse에서 검색하세요. 잘 안 되면 다음 두 가지 방법 중 하나로 설치하세요.
 
 - **[BRAT](https://github.com/TfTHacker/obsidian42-brat)으로**: 베타 플러그인을 추가하고
   `https://github.com/fullatron/ampup-memory-obsidian`를 붙여 넣습니다.

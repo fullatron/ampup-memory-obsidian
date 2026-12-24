@@ -8,6 +8,8 @@
 
 AmpUp Memory は、あなたが選んだノートを読み、その内容を日付付きの事実として覚えます。そのため、いつ何があったか、ある事実のうちどれが今の内容なのかがわかります。架空のデモ用保管庫での例です。あるデイリーノートには、8 月 4 日に家賃 1,450 EUR で賃貸契約を結んだとあります。別のノートには、10 月 1 日に大家から「1 月から 1,520 EUR にする」というメールが届いたとあります。3 つ目のノートには、10 月 10 日に、2028 年 8 月まで 1,450 EUR のままにすることで合意したとあります。「来年の家賃はいくら？」と質問すると、プラグインは 1,450 EUR と答え、3 つのノートへのリンクを付け、値上げは適用されないと説明します。
 
+**[Obsidian プラグインディレクトリで入手する](https://community.obsidian.md/plugins/ampup-memory)**
+
 ![Obsidian の Memory chat：家賃についての質問に、3 つのデイリーノートをもとに回答し、それぞれへのリンクを付けている](images/chat.png)
 
 このプラグインは、オープンソースのメモリサーバー **[AmpUp Memory](https://github.com/A79-ai/ampup-memory)** をあなたのマシン上で動かします。
@@ -65,7 +67,7 @@ curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/v0.2.43/install
 
 ### 2. プラグインをインストールする
 
-Settings → Community plugins → Browse に AmpUp Memory が表示される場合は、そこからインストールしてください。まだ表示されない場合は、次のどちらかの方法でインストールしてください。
+[Obsidian プラグインディレクトリの AmpUp Memory](https://community.obsidian.md/plugins/ampup-memory) を開いて **Add to Obsidian** をクリックするか、Settings → Community plugins → Browse で検索してください。うまくいかない場合は、次のどちらかの方法でインストールしてください。
 
 - **[BRAT](https://github.com/TfTHacker/obsidian42-brat) で**：ベータプラグインを追加し、`https://github.com/fullatron/ampup-memory-obsidian` を貼り付けます。
 - **手動で**：[最新のリリース](https://github.com/fullatron/ampup-memory-obsidian/releases/latest)から `main.js`、`manifest.json`、`styles.css` をダウンロードし、`<your vault>/.obsidian/plugins/ampup-memory/` に置きます。
