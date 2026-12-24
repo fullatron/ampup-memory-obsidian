@@ -5,6 +5,8 @@ on:
     tags: ["*"]
 permissions:
   contents: write
+  id-token: write # these two are for the attestation
+  attestations: write
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -24,6 +26,13 @@ jobs:
         run: node --check main.js
       - name: Tests
         run: node scripts/test.js
+      - name: Attest that the files were built from this repository
+        uses: actions/attest@v4
+        with:
+          subject-path: |
+            main.js
+            manifest.json
+            styles.css
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}

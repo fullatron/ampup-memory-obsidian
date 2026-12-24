@@ -64,10 +64,10 @@ curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/v0.2.43/install
 
 ### 2. 安装插件
 
-插件还没有收录到 Obsidian 的社区插件目录中，所以请用下面两种方式之一安装：
+如果在 Settings → Community plugins → Browse 中能找到 AmpUp Memory，请直接在那里安装。如果还没有列出，请用下面两种方式之一安装：
 
-- **使用 [BRAT](https://github.com/TfTHacker/obsidian42-brat)**：添加一个 beta 插件，粘贴 `https://github.com/A79-ai/ampup-memory-obsidian`。
-- **手动安装**：从[最新发布版本](https://github.com/A79-ai/ampup-memory-obsidian/releases/latest)下载 `main.js`、`manifest.json` 和 `styles.css`，放到 `<your vault>/.obsidian/plugins/ampup-memory/` 中。
+- **使用 [BRAT](https://github.com/TfTHacker/obsidian42-brat)**：添加一个 beta 插件，粘贴 `https://github.com/fullatron/ampup-memory-obsidian`。
+- **手动安装**：从[最新发布版本](https://github.com/fullatron/ampup-memory-obsidian/releases/latest)下载 `main.js`、`manifest.json` 和 `styles.css`，放到 `<your vault>/.obsidian/plugins/ampup-memory/` 中。
 
 然后在 Settings → Community plugins（设置 → 第三方插件）中确认 AmpUp Memory 已启用。
 

@@ -88,13 +88,13 @@ plugin no encuentra el servidor, te abre estos pasos.
 
 ### 2. Instala el plugin
 
-El plugin todavía no está en el directorio de plugins de la comunidad de Obsidian, así que instálalo de una de estas dos
-formas:
+Si encuentras AmpUp Memory en Settings → Community plugins → Browse, instálalo desde ahí. Si todavía no aparece, usa una
+de estas dos formas:
 
 - **Con [BRAT](https://github.com/TfTHacker/obsidian42-brat)**: añade un plugin beta y pega
-  `https://github.com/A79-ai/ampup-memory-obsidian`.
+  `https://github.com/fullatron/ampup-memory-obsidian`.
 - **A mano**: descarga `main.js`, `manifest.json` y `styles.css` de la
-  [última versión publicada](https://github.com/A79-ai/ampup-memory-obsidian/releases/latest) y ponlos en
+  [última versión publicada](https://github.com/fullatron/ampup-memory-obsidian/releases/latest) y ponlos en
   `<your vault>/.obsidian/plugins/ampup-memory/`.
 
 Después, comprueba que AmpUp Memory está activado en Settings → Community plugins (Ajustes → Plugins de la comunidad).

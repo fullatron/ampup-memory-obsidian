@@ -82,11 +82,12 @@ curl -fsSL https://raw.githubusercontent.com/A79-ai/ampup-memory/v0.2.43/install
 
 ### 2. 플러그인 설치
 
-이 플러그인은 아직 Obsidian의 커뮤니티 플러그인 목록에 올라와 있지 않습니다. 다음 두 가지 방법 중 하나로 설치하세요.
+Settings → Community plugins → Browse에서 AmpUp Memory가 보이면 거기서 설치하세요. 아직 목록에 없다면 다음 두 가지
+방법 중 하나로 설치하세요.
 
 - **[BRAT](https://github.com/TfTHacker/obsidian42-brat)으로**: 베타 플러그인을 추가하고
-  `https://github.com/A79-ai/ampup-memory-obsidian`를 붙여 넣습니다.
-- **직접 설치**: [최신 릴리스](https://github.com/A79-ai/ampup-memory-obsidian/releases/latest)에서 `main.js`, `manifest.json`,
+  `https://github.com/fullatron/ampup-memory-obsidian`를 붙여 넣습니다.
+- **직접 설치**: [최신 릴리스](https://github.com/fullatron/ampup-memory-obsidian/releases/latest)에서 `main.js`, `manifest.json`,
   `styles.css`를 내려받아 `<your vault>/.obsidian/plugins/ampup-memory/`에 넣습니다.
 
 그런 다음 Settings → Community plugins(설정 → 커뮤니티 플러그인)에서 AmpUp Memory가 켜져 있는지 확인하세요.
